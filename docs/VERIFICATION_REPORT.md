@@ -8,7 +8,7 @@
 
 The live Google Drive second sync succeeded, the three requested Drive changes are reflected in the current index, the active search index was rebuilt from live Drive data, and the final real-model API audit passed **13/13 scenarios**. The full automated test suite passed **43 tests**. Dependency consistency and Python compilation checks passed.
 
-GitHub publication is the final submission step and is recorded below only after the remote commit is confirmed. Docker and deployment were not performed because they are optional in the Nimbus project documentation.
+The application and its documentation are published in the GitHub repository. The documentation reconciliation is committed to `main`; the latest branch HEAD is the authoritative revision. The previous full application test run and later OAuth reauthorization sync are reported separately below. Docker and deployment were not performed because they are optional in the assignment.
 
 ## Scope and interpretation
 
