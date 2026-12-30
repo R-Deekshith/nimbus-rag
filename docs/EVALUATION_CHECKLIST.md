@@ -12,7 +12,8 @@ Status meanings:
 - [x] FastAPI application and Pydantic request/response schemas — 43-test suite passes.
 - [x] `GET /health` — live Uvicorn smoke test returned HTTP 200 and `status: ok`.
 - [x] Google Drive API v3 connector — OAuth Desktop credentials used for live listing and sync.
-- [x] Read-only Drive scope — `drive.readonly`; unnecessary `drive.file` scope removed.
+- [x] Connector config requests read-only Drive scope (`drive.readonly`); no write operations were used.
+- [ ] Narrow the persisted OAuth grant — the existing token metadata still lists the earlier `drive.file` grant. Revoke the previous app grant and re-consent with `drive.readonly` only.
 - [x] Recursive folder traversal — live Drive folder listing succeeded.
 - [x] Pagination logic — covered by connector regression tests.
 - [x] PDF extraction — Nimbus PDFs processed locally.

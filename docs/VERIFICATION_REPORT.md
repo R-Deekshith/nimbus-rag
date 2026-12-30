@@ -131,7 +131,7 @@ The five warnings are SWIG/FAISS deprecation warnings from native bindings; no t
 
 - `.env`, `.secrets/`, `data/`, `.venv/`, and `.local-backups/` are ignored by Git.
 - OAuth client JSON and token files are owner-only, mode `0600`.
-- The active Drive scope was reduced to `drive.readonly`; no Drive write scope is required by the connector.
+- Local connector configuration now requests only `drive.readonly`; no Drive write scope is required by the connector. However, inspection of the existing local OAuth token metadata shows it still records the earlier `drive.file` grant alongside `drive.readonly`. All connector operations executed during this audit were read-only, but the account-level grant itself has not yet been narrowed. Revoke the previous app grant in Google Account security settings and re-run the local OAuth flow to consent to `drive.readonly` only before claiming the stored grant is least-privilege.
 - Restricted-folder documents are excluded by default; the CEO compensation query returned no source.
 - Runtime SQLite, vector indexes, audit JSON and backup files are not intended for repository publication.
 - The API is bound to `127.0.0.1`; API-key authentication is not configured for the local run.

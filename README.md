@@ -206,7 +206,7 @@ Open the interactive API documentation at `http://127.0.0.1:8000/docs` and healt
 8. Complete Google consent in the browser. The refreshable token is written to `.secrets/token.json` with owner-only file permissions.
 9. Start/restart the API and call `POST /sync-drive`.
 
-The default OAuth scope is `https://www.googleapis.com/auth/drive.readonly`. It is intentionally read-only. The application can list and download files and export native Google Docs; it cannot rename, upload, replace versions or trash Drive files. Perform the assignment's second-sync file changes manually in the Drive UI.
+The configured OAuth scope is `https://www.googleapis.com/auth/drive.readonly`. It is intentionally read-only. The application can list and download files and export native Google Docs; it cannot rename, upload, replace versions or trash Drive files. Perform the assignment's second-sync file changes manually in the Drive UI. **Existing-token note:** the token created during the earlier sample upload still records a previously granted `drive.file` scope. To narrow the account-level grant, revoke the existing Nimbus RAG app grant in Google Account security settings, then rerun the local OAuth flow with this read-only configuration.
 
 ### Service account (alternative)
 
