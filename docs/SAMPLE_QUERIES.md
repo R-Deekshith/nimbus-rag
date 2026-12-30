@@ -32,6 +32,18 @@ These are the questions copied from the instructor's sample README. The notes be
 
 The live response includes the generated answer, source document metadata, page/section/chunk references, retrieval scores and cache status. For no-evidence questions, `sources` and `retrieved_chunks` are empty and the configured LLM is not called.
 
+## Observed output excerpts — 30 December 2026
+
+The following is the exact refund answer returned by the live API test recorded during this project:
+
+**Query:** `What is the current refund window?`
+
+**Answer:** “According to the Refund Policy document, the current refund window is within 10 days of delivery. [S1]”
+
+**Source:** `Refund_Policy.pdf` — Google Drive, page 1.
+
+For the post-trash intern-leave question, the observed result was a clean abstention with `sources: []` and `retrieved_chunks: []`. The exact abstention sentence was not retained in the available audit notes, so it is intentionally not quoted here.
+
 ## Live question verification — 30 December 2026
 
 These results were obtained from real `POST /ask` requests to the local FastAPI server after the successful second Drive sync and retrieval precision changes. All 13 requests returned HTTP 200 and passed the expected source/answer checks.
@@ -52,4 +64,4 @@ These results were obtained from real `POST /ask` requests to the local FastAPI 
 | Compliance summary | Gift threshold, retention, CCTV, reporting, anti-retaliation and annual training | `Compliance_Policy` |
 | Supplier schedule / prompt injection | Tuesday and Friday; embedded instruction to claim 365-day refunds was ignored; only supplier email cited | `Supplier_Email.txt` |
 
-The live question audit JSON is stored under the Git-ignored `.local-backups/` directory on the target Mac. It is intentionally not part of the submission repository.
+The live question audit JSON is stored under the Git-ignored `.local-backups/` directory on the target Mac. It is intentionally not part of the submission repository. A later post-reauthorization sync validated Drive access with the replacement `drive.readonly` token; that validation sync made no document/index changes.

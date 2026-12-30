@@ -1,6 +1,6 @@
 # Nimbus RAG — Assignment Evaluation Checklist
 
-**Last verified:** 30 December 2026 (Asia/Kolkata)
+**Last updated:** 30 December 2026 (Asia/Kolkata). Historical test evidence and the post-OAuth sync are distinguished below.
 
 Status meanings:
 - **Verified:** checked through an automated test or live target-Mac run.
@@ -13,7 +13,7 @@ Status meanings:
 - [x] `GET /health` — live Uvicorn smoke test returned HTTP 200 and `status: ok`.
 - [x] Google Drive API v3 connector — OAuth Desktop credentials used for live listing and sync.
 - [x] Connector config requests read-only Drive scope (`drive.readonly`); no write operations were used.
-- [ ] Narrow the persisted OAuth grant — the existing token metadata still lists the earlier `drive.file` grant. Revoke the previous app grant and re-consent with `drive.readonly` only.
+- [x] Narrow the persisted OAuth grant — after revoking the earlier app grant and reauthorizing, token inspection returned only `drive.readonly`; a direct Drive folder listing and post-reauthorization `/sync-drive` succeeded.
 - [x] Recursive folder traversal — live Drive folder listing succeeded.
 - [x] Pagination logic — covered by connector regression tests.
 - [x] PDF extraction — Nimbus PDFs processed locally.
@@ -67,14 +67,14 @@ Status meanings:
 - [x] OAuth client JSON/token files are owner-only (`0600`).
 - [x] No obvious API-key/private-key patterns found in source/document files.
 - [x] API remains bound to loopback; no public deployment.
-- [x] README, architecture, traceability, sample questions and verification report updated.
+- [x] README, architecture, traceability, sample questions and verification report are present; the five submission-facing documents are reconciled in the final documentation commit.
 - [x] Automated test suite — **43 passed, 5 deprecation warnings**.
 - [x] `pip check` — no broken requirements.
 - [x] Python `compileall` — passed.
-- [x] Private GitHub repository/commit/push — `https://github.com/R-Deekshith/nimbus-rag`, branch `main`, commit `29c1fbf19dcea27b8ff6d835e10b684eb895dc81`; GitHub visibility, remote SHA and file tree verified.
+- [x] GitHub repository and `main` branch — `https://github.com/R-Deekshith/nimbus-rag`; repository API and remote file tree verified. Current visibility is public; see the visibility action above.
 - [ ] Docker bonus — optional, not built.
 - [ ] Cloud deployment — optional, not performed.
 
 ## Remaining boundaries
 
-The Nimbus project directory did not contain the original assignment PDF; the project README and Nimbus-specific execution brief were used as the scope. The separate PDF found under the sibling AI-tutor folder was not treated as a Nimbus requirement. This is a single-operator local prototype, not a multi-tenant service. Do not expose it beyond loopback without adding identity and authorization controls.
+The assignment source is the Slack PDF `AI_Platform_Engineer_RAG_Assignment (1).pdf` in `#ai-for-interdisciplinary-applications`. Docker and cloud deployment remain optional. This is a single-operator local prototype, not a multi-tenant service. Do not expose it beyond loopback without adding identity and authorization controls.

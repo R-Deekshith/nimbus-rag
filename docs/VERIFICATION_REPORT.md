@@ -12,7 +12,7 @@ GitHub publication is the final submission step and is recorded below only after
 
 ## Scope and interpretation
 
-The Nimbus README identifies this as the Highwatch AI Platform Engineer trial assignment for a local RAG + Google Drive backend. The Nimbus project directory did not contain the original assignment PDF. A PDF found in the sibling `RAG based AI-tutor` folder describes a separate image-enabled AI tutor application; it was not treated as a Nimbus requirement. This report follows the Nimbus README and the Nimbus-specific execution brief supplied for this audit.
+The controlling source is the Slack PDF `AI_Platform_Engineer_RAG_Assignment (1).pdf`, shared in `#ai-for-interdisciplinary-applications` on 28 December 2026. It is titled **AI Platform Engineer – Trial Assignment (RAG + Google Drive)** and names Highwatch AI. This report follows that assignment's explicit requirements: working Google Drive integration, correct document processing, end-to-end Q&A, a GitHub repository, a README with setup/architecture, and sample queries/outputs. Docker is a bonus and deployment is optional.
 
 ## Target-Mac environment and startup
 
@@ -70,6 +70,19 @@ The response explicitly reported:
 - `Leave_Policy`: deleted or moved out after it was put in Drive Trash.
 
 The three repeat processing failures are expected dataset edge cases: the password-protected PDF, corrupt PDF and empty TXT. They were isolated to their own files and did not fail the sync. The four skipped records include archived/restricted/unsupported content.
+
+### OAuth reauthorization and post-reauthorization sync
+
+After the earlier tests, the previous Nimbus RAG Google authorization was revoked and the old token was retained as a local revoked-token backup. A new OAuth token was created on 30 December 2026. A local token-scope inspection returned exactly `https://www.googleapis.com/auth/drive.readonly`. A direct Google Drive API folder-list request succeeded and returned five file IDs. The subsequent live `POST /sync-drive` returned HTTP 200:
+
+- Sync ID: `3b1a75d3517e40bf8ea1f501e892ab29`
+- Files discovered: 15
+- Added / updated / renamed / deleted: 0 / 0 / 0 / 0
+- Skipped: 4
+- Processing failures: 3
+- Chunks created: 0
+
+The three failures were the locked PDF, corrupt PDF and empty TXT edge cases. This post-reauthorization sync was a read-only validation run; it did not replace the earlier change-detection sync evidence.
 
 ## Current SQLite and FAISS state
 
@@ -131,7 +144,7 @@ The five warnings are SWIG/FAISS deprecation warnings from native bindings; no t
 
 - `.env`, `.secrets/`, `data/`, `.venv/`, and `.local-backups/` are ignored by Git.
 - OAuth client JSON and token files are owner-only, mode `0600`.
-- Local connector configuration now requests only `drive.readonly`; no Drive write scope is required by the connector. However, inspection of the existing local OAuth token metadata shows it still records the earlier `drive.file` grant alongside `drive.readonly`. All connector operations executed during this audit were read-only, but the account-level grant itself has not yet been narrowed. Revoke the previous app grant in Google Account security settings and re-run the local OAuth flow to consent to `drive.readonly` only before claiming the stored grant is least-privilege.
+- Local connector configuration requests only `drive.readonly`; no Drive write scope is required by the connector. After the previous Nimbus RAG grant was revoked and OAuth was repeated, a local scope-inspection script returned exactly `['https://www.googleapis.com/auth/drive.readonly']`. A direct Drive folder listing and a subsequent read-only `/sync-drive` run both succeeded. The old token was retained as a local revoked-token backup and neither token file is part of the repository.
 - Restricted-folder documents are excluded by default; the CEO compensation query returned no source.
 - Runtime SQLite, vector indexes, audit JSON and backup files are not intended for repository publication.
 - The API is bound to `127.0.0.1`; API-key authentication is not configured for the local run.
@@ -141,14 +154,12 @@ The five warnings are SWIG/FAISS deprecation warnings from native bindings; no t
 
 - Repository: https://github.com/R-Deekshith/nimbus-rag
 - Owner: `R-Deekshith`
-- Visibility: **Private** (confirmed through GitHub API).
+- Visibility: **Public** (confirmed from the GitHub repository API during this audit). The assignment does not specify public/private visibility; confirm the intended sharing audience before submission.
 - Default branch: `main`.
-- Commit: `29c1fbf19dcea27b8ff6d835e10b684eb895dc81`.
-- Initial push: successful; `main` tracks `origin/main`.
-- Staged and committed files: 51.
-- Remote Git tree: 66 entries, including directory nodes; all 51 committed files are present.
-- Final staged-content scan: no forbidden secret/runtime paths or API-key/private-key patterns.
-- Local worktree: clean after push.
+- Previously verified commit before this documentation reconciliation: `6f387b39c9433f3771ab5b0d1e607bed47a586bc`.
+- The GitHub repository and `main` branch are present and readable; the repository tree contains the expected application, test, documentation and sample-data paths.
+- This final documentation reconciliation is being committed to `main`; its resulting SHA is the authoritative updated submission revision.
+- A local Desktop Commander connection was unavailable during this pass, so local checkout cleanliness and local fast-forward synchronization after this remote documentation commit could not be rechecked here.
 
 The commit contains application source, automated tests, documentation, environment template, requirements, and the instructor sample ZIP. It excludes `.env`, actual OAuth credential/token files, runtime SQLite/FAISS data, virtualenv, local backups and the duplicate extracted dataset.
 

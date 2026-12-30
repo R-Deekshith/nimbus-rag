@@ -8,7 +8,7 @@ Nimbus RAG is a local, single-operator document question-answering backend. It c
 
 The Google Drive connector is a real Google Drive API client. The repository also includes a separate local sample-data connector for offline parser and pipeline tests. **The local connector is not a mock of the Google Drive API and is never used by `POST /sync-drive`.**
 
-> **Latest target-Mac verification (30 December 2026):** Both live Google Drive syncs returned HTTP 200, including the second sync that detected the updated refund PDF, renamed SOP and trashed Leave Policy. The real local SentenceTransformers/FAISS/Ollama path passed 13 of 13 live RAG scenarios. The automated suite reports 43 passed tests; `pip check` and Python compilation pass. See [the verification report](docs/VERIFICATION_REPORT.md) for exact IDs, counts, sources, edge cases and limitations.
+> **Target-Mac verification (30 December 2026):** The initial and change-detection Google Drive syncs returned HTTP 200. The change-detection sync updated the refund PDF, detected the renamed SOP and removed the trashed Leave Policy. After OAuth reauthorization, the replacement token was verified to contain only `drive.readonly`; Drive folder access succeeded and a further read-only sync returned HTTP 200 (15 discovered, no changes). The earlier real local SentenceTransformers/FAISS/Ollama audit passed 13/13 RAG scenarios, and the automated suite reported 43 passing tests. A fresh local rerun is not claimed by this documentation update. See [the verification report](docs/VERIFICATION_REPORT.md) for exact IDs, counts, sources, edge cases and limitations.
 
 ## 1. Features
 
@@ -206,7 +206,7 @@ Open the interactive API documentation at `http://127.0.0.1:8000/docs` and healt
 8. Complete Google consent in the browser. The refreshable token is written to `.secrets/token.json` with owner-only file permissions.
 9. Start/restart the API and call `POST /sync-drive`.
 
-The configured OAuth scope is `https://www.googleapis.com/auth/drive.readonly`. It is intentionally read-only. The application can list and download files and export native Google Docs; it cannot rename, upload, replace versions or trash Drive files. Perform the assignment's second-sync file changes manually in the Drive UI. **Existing-token note:** the token created during the earlier sample upload still records a previously granted `drive.file` scope. To narrow the account-level grant, revoke the existing Nimbus RAG app grant in Google Account security settings, then rerun the local OAuth flow with this read-only configuration.
+The configured OAuth scope is `https://www.googleapis.com/auth/drive.readonly`. It is intentionally read-only. The application can list and download files and export native Google Docs; it cannot rename, upload, replace versions or trash Drive files. Perform the assignment's second-sync file changes manually in the Drive UI. **Verified target-Mac state (30 December 2026):** the previous Nimbus RAG app grant was revoked, the old token was preserved as a local backup, and a replacement token was generated. A local scope-inspection check returned exactly `['https://www.googleapis.com/auth/drive.readonly']`; a direct Drive API folder listing succeeded. A subsequent `POST /sync-drive` using that token returned HTTP 200, discovered 15 files, and made no index changes. The token and its backup remain local and are not included in Git.
 
 ### Service account (alternative)
 
@@ -336,7 +336,7 @@ Perform these changes after one successful initial live sync:
 4. Call `POST /sync-drive` again.
 5. Ask the sample questions again. The current refund window should change from 14 to 10 days, the new SOP filename should be returned, and the removed Leave Policy should no longer be retrievable.
 
-The automated test `test_nimbus_readme_second_sync_edit_rename_delete` simulates these three changes with a connector that preserves Drive file IDs. It is a mocked regression test, **not** a live Google Drive test. The real second sync was also completed on 30 December 2026: HTTP 200, sync ID `920c5988427143999601401c1f02214d`, one file updated, one renamed, one removed, and the three known edge-case failures isolated. See [the verification report](docs/VERIFICATION_REPORT.md).
+The automated test `test_nimbus_readme_second_sync_edit_rename_delete` simulates these three changes with a connector that preserves Drive file IDs. It is a mocked regression test, **not** a live Google Drive test. The real change-detection sync completed on 30 December 2026: HTTP 200, sync ID `920c5988427143999601401c1f02214d`, one file updated, one renamed, one removed, and three known edge-case failures isolated. After the OAuth token was rotated to `drive.readonly`, a further read-only validation sync also returned HTTP 200 (sync ID `3b1a75d3517e40bf8ea1f501e892ab29`; 15 discovered; 0 added/updated/renamed/deleted; 4 skipped; 3 processing failures; 0 chunks created). See [the verification report](docs/VERIFICATION_REPORT.md).
 
 ## 9. Edge-case behavior
 
@@ -392,4 +392,4 @@ Known limitations:
 
 The project contains the source code, dependency file, environment template, README, automated tests, instructor sample ZIP, architecture diagram, dataset audit, sample queries and verification report. The generated ZIP should exclude `.env`, OAuth secrets, local model data, SQLite databases and vector-index files.
 
-GitHub publication is tracked separately in the verification report. The repository is intended to remain private; no deployment or paid resource was created. Docker and deployment remain optional and are not claimed as completed.
+GitHub publication is tracked separately in the verification report. The GitHub API reported this repository as **public** at the time of the final documentation audit; the assignment does not prescribe repository visibility. Confirm the intended audience and switch it to private in GitHub Settings if public access is not intended. No deployment or paid resource was created. Docker and deployment remain optional and are not claimed as completed.

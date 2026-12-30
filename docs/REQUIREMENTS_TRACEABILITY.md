@@ -1,17 +1,17 @@
 # Requirements Traceability
 
-**Last verified:** 30 December 2026 (Asia/Kolkata)
+**Last updated:** 30 December 2026 (Asia/Kolkata). See the verification report for the distinction between prior full testing and the later OAuth reauthorization sync.
 
 ## Scope note
 
-The Nimbus project README identifies this as the Highwatch AI Platform Engineer trial assignment for a local RAG + Google Drive backend. No assignment PDF was present in the Nimbus project directory. A PDF located in a sibling `RAG based AI-tutor` folder describes a separate image-enabled AI tutor project and is not treated as a Nimbus requirement. This traceability therefore follows the Nimbus README, current implementation, and the Nimbus-specific execution brief supplied for this audit.
+The controlling source is the Slack PDF `AI_Platform_Engineer_RAG_Assignment (1).pdf`, shared in `#ai-for-interdisciplinary-applications` on 28 December 2026. It specifies Google Drive integration, document extraction/normalization/chunking, embeddings, FAISS or OpenSearch storage, `POST /sync-drive`, `POST /ask`, grounded answers with sources, a GitHub repository, a README with setup/architecture, and sample queries/outputs. Docker is listed as a bonus; deployment is optional.
 
 ## Requirement matrix
 
 | Requirement | Implementation | Automated verification | Live target-Mac verification |
 |---|---|---|---|
 | Google Drive OAuth | `connectors/google_drive.py`, installed-app flow | Auth/error and refresh tests | OAuth credentials used successfully; Drive listing and sync passed |
-| Least-privilege Drive access | Read-only scope | Scope validation tests | `drive.readonly` only; extra `drive.file` scope removed from local config |
+| Least-privilege Drive access | Read-only scope | Scope validation tests | After OAuth reauthorization, local scope inspection returned only `drive.readonly`; Drive folder listing and a subsequent read-only sync succeeded |
 | Recursive folder listing | Google Drive connector | Nested-folder and pagination mocks | Live folder listing succeeded; 15 files discovered on second sync |
 | Google Docs export | Drive export + document processor | Export mocks | Native Compliance Policy exported and indexed; trashed Leave Policy removed |
 | PDF/TXT/DOCX extraction | `processing/` | Parser and fixture tests | Live PDF, TXT, Google Docs and OCR content indexed |
@@ -34,7 +34,7 @@ The Nimbus project README identifies this as the Highwatch AI Platform Engineer 
 | API caching | TTL cache and index-generation invalidation | Cache tests | Live endpoints exercised; restart reloaded persisted state |
 | Security/configuration | Secret files ignored, read-only Drive scope, loopback bind | Connector/security tests | OAuth files mode 0600; `.env`, `.secrets/`, `data/`, `.venv/`, backups ignored |
 | README and verification docs | Project documentation | Manual consistency review | Updated to match 30 December results |
-| GitHub repository | Private owner repository | Not applicable | Pending final safe commit/push verification |
+| GitHub repository | `R-Deekshith/nimbus-rag`, `main` branch | Not applicable | Repository API and current tree verified; visibility currently reports public; confirm intended sharing audience |
 | Docker | Optional bonus | Not implemented | Not built |
 | Cloud deployment | Optional | Not implemented | Not deployed |
 
@@ -56,4 +56,4 @@ The Nimbus project README identifies this as the Highwatch AI Platform Engineer 
 
 ## Optional items and boundaries
 
-Docker and deployment are not included because the Nimbus README treats them as optional. This is a single-operator local prototype, not a multi-tenant service or a production HR authorization platform. Keep the API bound to loopback unless authentication and a suitable authorization boundary are configured. The original Nimbus assignment PDF was not found inside the Nimbus project directory; confirm any additional instructor-only deliverables separately before claiming requirements outside this documented scope.
+Docker and deployment are not included because the Nimbus README treats them as optional. This is a single-operator local prototype, not a multi-tenant service or a production HR authorization platform. Keep the API bound to loopback unless authentication and a suitable authorization boundary are configured. The assignment source used for this matrix is the Slack PDF named above. The assignment does not prescribe repository visibility; the current GitHub API reports the repository as public.
