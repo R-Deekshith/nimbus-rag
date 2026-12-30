@@ -1,18 +1,10 @@
 # Nimbus RAG — AI Platform Engineer Trial Assignment
 
-**Assignment:** AI Platform Engineer – Trial Assignment (RAG + Google Drive)
-**Organization named in the assignment:** Highwatch AI
-**Project:** Nimbus RAG
+## Demo Video
 
-Nimbus RAG is a local, single-operator document question-answering application with a React/TypeScript web UI and a FastAPI backend. It connects to a selected Google Drive folder, downloads supported documents, extracts and normalizes content, creates page/section-aware chunks, generates local embeddings, persists metadata and vectors, and answers questions using retrieved evidence through a configurable local Ollama model.
+[Watch the Nimbus RAG Demo](https://github.com/user-attachments/assets/0d08282a-1039-48ab-a8da-5bc8bac21db3)
 
-The React web application is deliberately chat-first: ask a question on the main screen and inspect its source citations. Compact navigation provides the document list, guarded Drive synchronization and service settings. Counts and responses come from the API, not hard-coded demo content. For the tested local Docker launch, run the Docker environment setup script and Compose commands in docs/DOCKER.md, then open http://127.0.0.1:5175.
-
-The Google Drive connector is a real Google Drive API client. The repository also includes a separate local sample-data connector for offline parser and pipeline tests. **The local connector is not a mock of the Google Drive API and is never used by `POST /sync-drive`.**
-
-> **Latest engineering verification (30 December 2026):** Backend pytest **70/70**; frontend Vitest **11/11**; TypeScript, ESLint, Ruff, Python compileall, pip check and Bandit passed; Vite production build passed; npm production audit 0 vulnerabilities; pip-audit found no known vulnerabilities in development, production or bootstrap locks. Primary-worktree Playwright: **6/6 deterministic UI tests passed** (live Drive mutation suite not run). Real MiniLM/FAISS/Ollama scenarios: **13/13 passed** on an isolated copy of Docker data. The independent clone at 5126b592 installed from hash locks, indexed the sample dataset (9 indexed, 44 chunks), answered refund and scanned Kaveri questions with page citations, abstained on restricted content, and restored/restarted SQLite + FAISS with exact vector-ID parity. Docker OCR test image built and 6/6 OCR smoke checks passed. **Release is blocked:** Trivy reports one CRITICAL and 95 HIGH package records (42 distinct HIGH CVEs; 40 distinct HIGH currently affected) in the Debian 13 backend image; user risk acceptance is pending. The frontend image has zero findings. Live Drive add/update/rename/delete UI acceptance is not verified because no disposable Drive test folder was designated. Final clean clone at commit 9c7e9e7 and final Docker Compose build/runtime on separate volumes passed. PR #1 remains Draft; main has not been merged and no release/tag has been created.
-
-## 1. Features
+## Features
 
 - Google Drive OAuth installed-app flow or service-account credentials.
 - Recursive folder traversal, pagination and Shared Drive-compatible listing flags.
@@ -33,6 +25,20 @@ The Google Drive connector is a real Google Drive API client. The repository als
 - In-memory query cache invalidated after synchronization.
 - React + TypeScript + Vite chat-first UI with cited answers, session-only conversation history, compact live service statistics, document metadata, guarded Drive sync/history and settings.
 - Per-document failure isolation and sync reports.
+
+## Project overview
+
+**Assignment:** AI Platform Engineer – Trial Assignment (RAG + Google Drive)
+**Organization named in the assignment:** Highwatch AI
+**Project:** Nimbus RAG
+
+Nimbus RAG is a local, single-operator document question-answering application with a React/TypeScript web UI and a FastAPI backend. It connects to a selected Google Drive folder, downloads supported documents, extracts and normalizes content, creates page/section-aware chunks, generates local embeddings, persists metadata and vectors, and answers questions using retrieved evidence through a configurable local Ollama model.
+
+The React web application is deliberately chat-first: ask a question on the main screen and inspect its source citations. Compact navigation provides the document list, guarded Drive synchronization and service settings. Counts and responses come from the API, not hard-coded demo content. For the tested local Docker launch, run the Docker environment setup script and Compose commands in docs/DOCKER.md, then open http://127.0.0.1:5175.
+
+The Google Drive connector is a real Google Drive API client. The repository also includes a separate local sample-data connector for offline parser and pipeline tests. **The local connector is not a mock of the Google Drive API and is never used by `POST /sync-drive`.**
+
+> **Latest engineering verification (30 December 2026):** Backend pytest **70/70**; frontend Vitest **11/11**; TypeScript, ESLint, Ruff, Python compileall, pip check and Bandit passed; Vite production build passed; npm production audit 0 vulnerabilities; pip-audit found no known vulnerabilities in development, production or bootstrap locks. Primary-worktree Playwright: **6/6 deterministic UI tests passed** (live Drive mutation suite not run). Real MiniLM/FAISS/Ollama scenarios: **13/13 passed** on an isolated copy of Docker data. The independent clone at 5126b592 installed from hash locks, indexed the sample dataset (9 indexed, 44 chunks), answered refund and scanned Kaveri questions with page citations, abstained on restricted content, and restored/restarted SQLite + FAISS with exact vector-ID parity. Docker OCR test image built and 6/6 OCR smoke checks passed. **Release is blocked:** Trivy reports one CRITICAL and 95 HIGH package records (42 distinct HIGH CVEs; 40 distinct HIGH currently affected) in the Debian 13 backend image; user risk acceptance is pending. The frontend image has zero findings. Live Drive add/update/rename/delete UI acceptance is not verified because no disposable Drive test folder was designated. Final clean clone at commit 9c7e9e7 and final Docker Compose build/runtime on separate volumes passed. PR #1 remains Draft; main has not been merged and no release/tag has been created.
 
 ## 2. Architecture
 
