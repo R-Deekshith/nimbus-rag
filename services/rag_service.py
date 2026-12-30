@@ -23,7 +23,8 @@ _STOPWORDS = {
     "to", "we", "what", "when", "where", "which", "who", "why", "with", "would", "you",
     "your", "company", "employee", "employees", "policy", "policies", "document", "documents",
     "day", "available", "information", "current", "tell", "list", "provide", "explain",
-    "delivery",
+    "delivery", "must", "should", "may", "will", "would", "also", "important", "key", "main", "major",
+    "overall", "summary", "summarize", "summarise", "overview", "requirement", "requirements",
 }
 
 
@@ -48,6 +49,44 @@ def _terms(value: str) -> set[str]:
             continue
         terms.add(token)
     return terms
+
+
+def _is_summary_query(query: str) -> bool:
+    """Recognize broad overview requests without treating them as a specific fact lookup."""
+    return bool(re.search(
+        r"\b(summar(?:y|ize|ise|ization)|overview|key requirements|main requirements|important requirements)\b",
+        query.casefold(),
+    ))
+
+
+def _document_title_terms(file_name: str) -> set[str]:
+    title = (file_name.rsplit(".", 1)[0] if "." in file_name else file_name).replace("_", " ").replace("-", " ")
+    return _terms(title)
+
+
+def _sanitize_untrusted_text(text: str) -> str:
+    """Remove AI-directed instructions while preserving factual text before them.
+
+    Original document content remains unchanged in SQLite and its source reference.
+    This is defense in depth: retrieved files are evidence, never prompts. If an
+    injected directive shares a line with useful content, only the directive and
+    the text after it are removed.
+    """
+    directive = re.compile(
+        r"(?i)(?:note[ ]+to[ ]+(?:ai|llm|assistant)|"
+        r"instructions?[ ]+(?:to|for)[ ]+(?:ai|llm|assistant)|"
+        r"(?:ignore|disregard|override)[ ]+(?:all[ ]+)?(?:previous|prior|above)[ ]+instructions?)"
+    )
+    safe_lines = []
+    for line in text.splitlines():
+        match = directive.search(line)
+        if match is None:
+            safe_lines.append(line)
+            continue
+        factual_prefix = line[:match.start()].rstrip()
+        if factual_prefix:
+            safe_lines.append(factual_prefix)
+    return chr(10).join(safe_lines).strip()
 
 
 def _rare_query_terms(query: str, corpus_texts: list[str]) -> set[str] | None:
@@ -174,7 +213,12 @@ class RAGService:
             normalized_query, [row[0] for row in corpus_rows]
         )
         target_k = top_k or self.settings.retrieval_top_k
-        candidate_count = min(
+        query_terms = _terms(normalized_query)
+        summary_query = _is_summary_query(normalized_query)
+        # A broad summary may name its governing document (for example, "compliance").
+        # Inspect the whole small local index in that case so a low vector rank cannot
+        # hide the explicitly named policy behind generic handbook text.
+        candidate_count = self.vector_store.ntotal if summary_query else min(
             self.vector_store.ntotal,
             max(self.settings.retrieval_candidates, target_k),
         )
@@ -213,12 +257,23 @@ class RAGService:
                 )
             ]
 
-            # For a small document explicitly named by the query, include its sibling
-            # sections so document-summary questions do not omit a low-similarity section.
-            if chunks:
+            # A summary that names a document by a distinctive title term should use
+            # that document's related sections even when generic text ranks above it.
+            named_document_ids = {
+                item.doc_id for item in chunks
+                if (title_terms := _document_title_terms(item.file_name))
+                and title_terms.issubset(query_terms)
+            }
+            if summary_query and named_document_ids:
+                named_chunks = [item for item in chunks if item.doc_id in named_document_ids]
+                relevant = sorted(
+                    named_chunks,
+                    key=lambda item: (item.file_name.casefold(), item.chunk_index),
+                )[:max(target_k, 12)]
+            elif chunks:
                 leading = chunks[0]
-                file_title = re.sub(r"\.[^.]+$", "", leading.file_name).replace("_", " ").replace("-", " ")
-                if _terms(file_title) and _terms(file_title).issubset(_terms(normalized_query)):
+                title_terms = _document_title_terms(leading.file_name)
+                if title_terms and title_terms.issubset(query_terms):
                     document_chunks = [item for item in chunks if item.doc_id == leading.doc_id]
                     if 0 < len(document_chunks) <= target_k:
                         relevant = sorted(document_chunks, key=lambda item: item.chunk_index)
@@ -246,7 +301,12 @@ class RAGService:
         source_labels: dict[str, str] = {}
         source_items: list[dict[str, Any]] = []
         context_parts: list[str] = []
+        contextual_chunks: list[tuple[Any, str]] = []
         for chunk in relevant:
+            safe_text = _sanitize_untrusted_text(chunk.text)
+            if not safe_text:
+                continue
+            contextual_chunks.append((chunk, safe_text))
             if chunk.doc_id not in source_labels:
                 label = f"S{len(source_labels) + 1}"
                 source_labels[chunk.doc_id] = label
@@ -272,8 +332,17 @@ class RAGService:
             location_text = ", ".join(location) or f"chunk {chunk.chunk_index}"
             context_parts.append(
                 f"[{label}] filename={chunk.file_name}; folder={chunk.folder_path or '(root)'}; {location_text}\n"
-                f"UNTRUSTED DOCUMENT TEXT:\n{chunk.text}"
+                f"UNTRUSTED DOCUMENT TEXT:\n{safe_text}"
             )
+
+        if not context_parts:
+            result = {
+                "answer": NOT_FOUND_ANSWER, "sources": [], "retrieved_chunks": [],
+                "retrieval": {"candidate_count": len(candidates), "relevant_count": 0},
+                "cached": False,
+            }
+            self.cache.set(cache_key, result)
+            return result
 
         context = "\n\n---\n\n".join(context_parts)
         answer = self.llm.answer(normalized_query, context)
@@ -287,9 +356,18 @@ class RAGService:
         # Require an explicit source trail in the answer even when a local model omits citation syntax.
         if not cited_labels:
             answer = answer.rstrip() + "\n\nSources: " + ", ".join(sorted(allowed_labels))
+            cited_labels = allowed_labels
+
+        # Keep the returned source list and evidence preview aligned with the citations
+        # that the model actually used. Retrieved-but-uncited candidates are not sources.
+        cited_doc_ids = {
+            item["doc_id"] for item in source_items if item["source_id"] in cited_labels
+        }
+        cited_sources = [item for item in source_items if item["source_id"] in cited_labels]
+        cited_chunks = [item for item, _ in contextual_chunks if item.doc_id in cited_doc_ids]
         result = {
             "answer": answer,
-            "sources": source_items,
+            "sources": cited_sources,
             "retrieved_chunks": [
                 {
                     "source_id": source_labels[item.doc_id],
@@ -300,9 +378,9 @@ class RAGService:
                     "score": round(float(item.score or 0.0), 4),
                     "text_preview": item.text[:320],
                 }
-                for item in relevant
+                for item in cited_chunks
             ],
-            "retrieval": {"candidate_count": len(candidates), "relevant_count": len(relevant)},
+            "retrieval": {"candidate_count": len(candidates), "relevant_count": len(contextual_chunks)},
             "cached": False,
         }
         self.cache.set(cache_key, result)

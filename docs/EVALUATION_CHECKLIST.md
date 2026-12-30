@@ -9,7 +9,7 @@ Status meanings:
 
 ## Core requirements
 
-- [x] FastAPI application and Pydantic request/response schemas — 43-test suite passes.
+- [x] FastAPI application and Pydantic request/response schemas — 47-test suite passes.
 - [x] `GET /health` — live Uvicorn smoke test returned HTTP 200 and `status: ok`.
 - [x] Google Drive API v3 connector — OAuth Desktop credentials used for live listing and sync.
 - [x] Connector config requests read-only Drive scope (`drive.readonly`); no write operations were used.
@@ -24,8 +24,10 @@ Status meanings:
 - [x] Persistent FAISS vector store — 36 current vectors loaded after API restart.
 - [x] SQLite document/chunk metadata — 15 current Drive records and 36 chunks.
 - [x] `POST /sync-drive` — initial and second live sync both returned HTTP 200.
-- [x] `POST /ask` — 13 live question scenarios passed using Ollama `llama3.2:3b`.
-- [x] Grounding, source references and abstention — 13/13 live assertions passed.
+- [x] `POST /ask` — 13 exact live question scenarios passed using real MiniLM embeddings, FAISS and Ollama `llama3.2:3b` on an isolated copy of the production index.
+- [x] Grounding, source references, answer completeness and abstention — 13/13 final live assertions passed.
+- [x] Citation-aligned source lists, broad title-grounded summaries, and AI-directed prompt-line sanitization — regression tests and live scenarios passed.
+- [x] Importing `api.main.create_app` does not initialize or rewrite production SQLite/FAISS — regression test passed.
 
 ## Incremental synchronization
 
@@ -63,15 +65,15 @@ Status meanings:
 
 ## Security and submission
 
-- [x] `.env`, `.secrets/`, `data/`, `.venv/` and backups ignored by Git.
+- [x] `.env`, actual secret files under `.secrets/`, `data/`, `.venv/` and `.local-backups/` ignored by Git; only the empty `.secrets/.gitkeep` placeholder is tracked.
 - [x] OAuth client JSON/token files are owner-only (`0600`).
 - [x] No obvious API-key/private-key patterns found in source/document files.
 - [x] API remains bound to loopback; no public deployment.
 - [x] README, architecture, traceability, sample questions and verification report are present; the five submission-facing documents are reconciled in the final documentation commit.
-- [x] Automated test suite — **43 passed, 5 deprecation warnings**.
+- [x] Automated test suite — **47 passed, 0 failed, 0 skipped; 5 deprecation warnings**.
 - [x] `pip check` — no broken requirements.
 - [x] Python `compileall` — passed.
-- [x] GitHub repository and `main` branch — `https://github.com/R-Deekshith/nimbus-rag`; repository API and remote file tree verified. Current visibility is public; see the visibility action above.
+- [x] GitHub repository and `main` branch — `https://github.com/R-Deekshith/nimbus-rag`; final commit and remote file tree verified. Repository visibility/settings were not changed.
 - [ ] Docker bonus — optional, not built.
 - [ ] Cloud deployment — optional, not performed.
 

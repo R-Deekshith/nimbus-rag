@@ -1,6 +1,6 @@
 # Requirements Traceability
 
-**Last updated:** 30 December 2026 (Asia/Kolkata). See the verification report for the distinction between prior full testing and the later OAuth reauthorization sync.
+**Last updated:** 30 December 2026 (Asia/Kolkata). Final RAG fixes and fresh end-to-end verification are recorded in the verification report.
 
 ## Scope note
 
@@ -26,24 +26,26 @@ The controlling source is the Slack PDF `AI_Platform_Engineer_RAG_Assignment (1)
 | Current Refund Policy | Version-aware reindexing | Sync update test | 10 days; effective 1 December 2026; current PDF cited |
 | Renamed security SOP | Drive ID-preserving metadata rename | Sync rename test | `SOP-SEC-014.txt` indexed and cited; laptop-loss steps retrieved |
 | Trashed Leave Policy | Removed from active index on full sync | Sync deletion test | No active Drive Leave Policy record; intern-leave query abstains |
-| Grounded answers/citations | `services/rag_service.py`, Ollama prompt | Source/citation tests | 13/13 live questions passed with correct source attribution |
-| Retrieval precision | Corpus-aware rare terms, grade match, title expansion gate | Retrieval precision tests | Irrelevant SOP, travel-table, gift and supplier chunks excluded |
+| Grounded answers/citations | `services/rag_service.py`, Ollama prompt | Citation-alignment and completeness regressions | 13/13 live questions passed; response source lists contain only source labels cited by the answer |
+| Retrieval precision and broad-summary recall | Corpus-aware rare terms, generic-word normalization, exact grade match, named-document summary expansion | Retrieval precision and broad-summary regressions | 13/13 live queries passed; gift/supplier citations precise and compliance summary retrieves all policy sections without lowering the global threshold |
 | Missing-information abstention | Relevance gate and no-source response | No-evidence tests | Stock-options and intern-leave queries returned no sources |
 | Restricted content | Restricted folders excluded by default | Restricted access tests | CEO compensation query returned no sources or restricted content |
-| Prompt-injection resistance | Retrieved document text treated as untrusted | Prompt policy tests | Supplier schedule answered correctly; injected 365-day refund instruction ignored |
+| Prompt-injection resistance | Retrieved text treated as untrusted; AI-directed lines sanitized from model context | Prompt-policy and sanitizer regressions | Supplier schedule answered Tuesday/Friday; embedded 365-day instruction omitted from model context and not followed |
 | API caching | TTL cache and index-generation invalidation | Cache tests | Live endpoints exercised; restart reloaded persisted state |
-| Security/configuration | Secret files ignored, read-only Drive scope, loopback bind | Connector/security tests | OAuth files mode 0600; `.env`, `.secrets/`, `data/`, `.venv/`, backups ignored |
+| Security/configuration | Secret files ignored, read-only Drive scope, loopback bind | Connector/security tests | OAuth files mode 0600; `drive.readonly` only; `.env`, actual `.secrets/` files, `data/`, `.venv/`, backups ignored |
 | README and verification docs | Project documentation | Manual consistency review | Updated to match 30 December results |
-| GitHub repository | `R-Deekshith/nimbus-rag`, `main` branch | Not applicable | Repository API and current tree verified; visibility currently reports public; confirm intended sharing audience |
+| GitHub repository | `R-Deekshith/nimbus-rag`, `main` branch | Final Git commit and remote tree verification | Final submission commit is pushed to `main`; remote SHA matches local HEAD; no repository settings changed |
 | Docker | Optional bonus | Not implemented | Not built |
 | Cloud deployment | Optional | Not implemented | Not deployed |
 
 ## Final automated checks
 
-- `pytest -q`: **43 passed, 5 warnings** (FAISS/SWIG deprecation warnings).
+- `pytest --collect-only -q`: **47 tests collected**.
+- `pytest -q`: **47 passed, 0 failed, 0 skipped; 5 warnings** (FAISS/SWIG deprecation warnings).
 - `pip check`: **No broken requirements found**.
 - `python -m compileall`: **Passed**.
-- Live API RAG suite: **13/13 passed**, including two clean abstentions and a restricted-content exclusion.
+- Live API RAG suite: **13/13 passed** on the isolated production-data snapshot using real MiniLM, FAISS and Ollama; this included clean abstentions and restricted-content exclusion.
+- Production SQLite/FAISS hashes were identical before and after pytest; SQLite quick check and FK check passed, and FAISS IDs matched all 36 indexed SQLite chunk IDs.
 
 ## Current live index
 

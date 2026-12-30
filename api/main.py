@@ -165,4 +165,5 @@ def create_app(settings: Settings | None = None, *, connector: Any | None = None
     return app
 
 
-app = create_app()
+# Importing the app factory must not open or rebuild the production data store.
+# The root ASGI entry point (main.py) owns the concrete application instance.

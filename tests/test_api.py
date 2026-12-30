@@ -83,3 +83,13 @@ def test_post_sync_drive_with_mocked_google_connector(settings):
     assert report["files_discovered"] == 1
     assert report["chunks_created"] >= 1
     assert report["source"] == "gdrive"
+
+
+
+def test_importing_app_factory_does_not_initialize_global_production_app():
+    import api.main as api_module
+
+    # Only the root ASGI entry point creates the concrete app. Importing the
+    # factory in tests/tools must not touch the default SQLite or FAISS files.
+    assert callable(api_module.create_app)
+    assert not hasattr(api_module, "app")

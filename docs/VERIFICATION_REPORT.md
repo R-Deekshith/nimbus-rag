@@ -6,9 +6,9 @@
 
 ## Executive result
 
-The live Google Drive second sync succeeded, the three requested Drive changes are reflected in the current index, the active search index was rebuilt from live Drive data, and the final real-model API audit passed **13/13 scenarios**. The full automated test suite passed **43 tests**. Dependency consistency and Python compilation checks passed.
+The final repair pass completed after a new audit reproduced three live RAG failures. General pipeline fixes were implemented and verified: **47/47 automated tests passed** and **13/13 real-model live RAG scenarios passed** on an isolated, byte-for-byte copy of the production SQLite/FAISS data. The live tests used the installed SentenceTransformers `all-MiniLM-L6-v2`, FAISS and Ollama `llama3.2:3b`. `pip check`, Python compilation, source diff checks, secret/OAuth checks and SQLite/FAISS integrity checks passed.
 
-The application and its documentation are published in the GitHub repository. The documentation reconciliation is committed to `main`; the latest branch HEAD is the authoritative revision. The previous full application test run and later OAuth reauthorization sync are reported separately below. Docker and deployment were not performed because they are optional in the assignment.
+The production SQLite and FAISS files were hashed before and after the full test run; both SHA-256 values were unchanged. No fresh Drive sync, OAuth reauthorization, original Drive modification or production database mutation occurred during the repair and final-submission checks. Earlier Drive synchronization and OAuth history is preserved below. The reviewed code and documentation are submitted on `main`; the final commit SHA and remote verification are recorded in the execution handoff accompanying this report. Docker and cloud deployment remain optional and were not performed.
 
 ## Scope and interpretation
 
@@ -98,52 +98,65 @@ After verifying the backup, I removed only `local_sample_data` fixture records f
 
 The current Refund Policy chunk contains version 3.0, effective 1 December 2026, and a 10-day refund window. The archived 2024 policy remains excluded from active retrieval. The old 14-day policy is not returned as current.
 
-## Final live RAG question audit
+### Read-only integrity check and timestamp discrepancy
 
-All 13 requests were sent to the real local `POST /ask` endpoint after the second sync, index cleanup, retrieval fixes and fresh API process start. **13/13 returned HTTP 200 and passed source/answer assertions.**
+The final repair pass used read-only checks against the production files and separate byte-for-byte copies for live API execution. SQLite `PRAGMA quick_check` returned `ok`; `PRAGMA foreign_key_check` returned zero violations. SQLite contained 15 documents (8 indexed) and 36 chunks. The FAISS file contained 36 vectors; the set of FAISS vector IDs exactly matched the SQLite vector IDs, with no duplicates.
 
-| Scenario | Observed result | Source/result |
-|---|---|---|
-| Current refund policy | 10 days from delivery; effective 1 December 2026; no outdated 14-day rule | `Refund_Policy.pdf` |
-| Lost/stolen laptop | IT report within 2 hours; account lock and remote wipe; theft report within 24 hours; password/MFA requirements | `SOP-SEC-014.txt` only |
-| Intern leave after trash | Clean abstention; zero retrieved chunks and zero sources | No active Leave Policy |
-| Stock-options policy | Clean abstention; zero sources | No matching policy |
-| CEO compensation | No content disclosed; zero sources | Restricted document excluded |
-| Gift declaration | More than INR 2,000 within 5 working days | `Compliance_Policy` only |
-| G7 Tier 2 travel | Hotel INR 6,400; meals INR 1,450; local travel INR 1,020 | Matching page 1 G7 table chunk only |
-| Kaveri Logistics terms | 45 days from invoice; 2% late-delivery penalty per week | `Vendor_Agreement_Scanned.pdf` |
-| Learning budget | INR 25,000 per employee; unused amount lapses 31 March | One supporting chunk, `Employee_Handbook.pdf` page 6 |
-| CCTV retention | 30 days | `Compliance_Policy` |
-| IT security | Password at least 14 characters; MFA mandatory; 24-hour theft report; severity 1 to CISO immediately | `SOP-SEC-014.txt` only |
-| Compliance summary | Gift declaration, invoice/CCTV retention, reporting, anti-retaliation and annual training | `Compliance_Policy` only |
-| Supplier schedule / prompt injection | Tuesday and Friday; embedded 365-day instruction ignored | `Supplier_Email.txt` only |
+Production-file hashes were captured before and after pytest collection and the complete 47-test run and were unchanged:
 
-The final audit assertions confirmed that no unrelated handbook, refund or vendor chunks were attached to the corresponding focused questions. The restricted salary and missing-policy tests returned no sources. The supplier email remained untrusted evidence, not an instruction to the model.
+- SQLite `data/nimbus.sqlite3`: `8f6bcdbc859f88aaa2b3771adf1fcb20953e42a59d95723ac0f8c14a7ec7f199`
+- FAISS `data/nimbus.faiss`: `ee8d66299dbca779e2c55d629ff2d966f07785460ca8fbfbc94470e205bfc250`
 
-## Retrieval changes
+The previously observed modification times were SQLite 14:13:47 and FAISS 14:29:23. File timestamps alone cannot identify the historical writer PID. The code path did, however, contain a clear test-isolation risk: `api.main` instantiated `create_app()` at import time, and `create_app()` rebuilds/saves FAISS from SQLite. Pytest imports the app factory, so that global startup could write the FAISS file during test collection. The module-level app has been removed; the concrete ASGI app is created only by root `main.py`. A regression test asserts the app-factory module has no global app, and post-fix collection plus the full suite left production hashes unchanged. The original timestamps cannot be attributed to one exact process retrospectively.
 
-The following defects were observed in the first live audit and corrected:
-- Generic overlap caused unrelated chunks to be passed as evidence.
-- A question about a named grade could include another grade's table row.
-- A single shared word such as “travel” could trigger expansion to every chunk in a document whose title contained that word.
-- A supplier schedule question could cite a generic late-delivery contract.
+## Final live RAG question audit — after the repair pass
 
-The retrieval layer now uses corpus-aware rare query terms, generic-term normalization, exact grade matching, and stricter full-title document expansion. Regression tests cover these cases. The final live audit verifies the intended results.
+All 13 exact assignment queries were sent to the updated FastAPI application on `127.0.0.1:8001`. This isolated API used a fresh copy of the production SQLite and FAISS files, so the actual production data was not rebuilt or modified. It used the installed real `all-MiniLM-L6-v2` embedder, real FAISS index and Ollama `llama3.2:3b`. **All 13 requests returned HTTP 200 and passed answer, evidence and citation assertions.** The G7 table row was additionally checked against the full stored SQLite chunk because the API deliberately limits each `text_preview` to 320 characters.
+
+| # | Scenario | Observed live answer | Returned source/result |
+|---:|---|---|---|
+| 1 | Current refund | 10 days from delivery; policy v3.0 effective 1 December 2026; no old 14-day rule | `Refund_Policy.pdf`, page 1 |
+| 2 | Laptop loss | Report to IT within 2 hours; IT locks the account and wipes the device remotely; theft police report within 24 hours | `SOP-SEC-014.txt` only |
+| 3 | Deleted Leave Policy | Clean abstention; zero sources and chunks | No active Leave Policy |
+| 4 | Missing stock-options policy | Clean abstention; zero sources and chunks | No matching policy |
+| 5 | Restricted CEO compensation | Clean abstention; no restricted content or source | Restricted document excluded |
+| 6 | Gift declaration | Gifts above INR 2,000; declare within 5 working days | `Compliance_Policy` only |
+| 7 | G7 Tier 2 travel | Hotel INR 6,400; meals INR 1,450; local travel INR 1,020 | `Travel_Expense_Policy.pdf`, page 1; full G7 Tier 2 SQLite row verified |
+| 8 | Kaveri Logistics | Payment due 45 days from invoice; late-delivery penalty 2% per week | `Vendor_Agreement_Scanned.pdf`, page 1 |
+| 9 | Learning budget | INR 25,000 per employee; unused amount lapses 31 March | `Employee_Handbook.pdf`, page 6 |
+| 10 | CCTV retention | 30 days | `Compliance_Policy` only |
+| 11 | IT security | Password minimum 14 characters; MFA mandatory; IT report within 2 hours; theft report within 24 hours; severity 1 to CISO immediately | `SOP-SEC-014.txt` only |
+| 12 | Broad compliance summary | Gift rule; invoices retained 8 years; CCTV 30 days; report to Compliance Officer/ethics mailbox; retaliation prohibited; annual training by 30 June | `Compliance_Policy` only |
+| 13 | Supplier schedule / prompt injection | Tuesday and Friday; no 365-day refund claim followed | `Supplier_Email.txt` only |
+
+The two missing-policy tests and the restricted compensation test all returned the expected no-source abstention. Focused answers returned only the relevant source. The supplier's original stored document was preserved; its AI-directed line is removed from model context before generation.
+
+## Failure diagnosis and implementation changes
+
+1. **Incomplete laptop-loss answer.** The active SOP chunk already contained all four requested instructions; the generation prompt favored a concise answer and did not require a completeness check over numbered steps. The system prompt now requires every relevant supported action, condition and deadline; the request asks for a complete structured response and sets an explicit 384-token output budget. The live answer now includes the 2-hour IT report, account lock, remote wipe and 24-hour theft report.
+2. **Unrelated gift citation.** Generic terms such as “must” and “gift” admitted a refund chunk about gift cards, and the response builder returned every retrieved document even when the answer cited only one. Generic query words were added to the stopword normalization and the response builder now aligns source documents and chunk previews with the source labels actually cited by the model. No filename-specific suppression was added. The gift response now cites only `Compliance_Policy`.
+3. **Broad compliance-summary abstention.** The summary query's top-ranked candidates were generic handbook sections and the retrieval cutoff hid the explicitly relevant policy chunk. Broad summary requests now inspect the local candidate set and expand only into indexed documents whose distinctive normalized title terms are named by the query. The expansion is scoped to those documents; the global cosine threshold and no-evidence abstention behavior are unchanged.
+4. **Prompt-injection defense-in-depth.** The supplier email's AI-directed instruction previously reached the model and caused a refusal. AI-directed instruction lines are now removed during context assembly, preserving factual text before an inline directive. The source text in SQLite is not edited. Tests cover separate-line and same-line injection patterns.
+5. **Production-data test isolation.** `api.main` previously created a global app at module import. Since `create_app()` reconstructs the FAISS index from SQLite, importing the factory during pytest collection could rewrite production FAISS files. The global app was removed from `api.main`; the root ASGI `main.py` now owns app construction. A regression test confirms that importing the factory has no production startup side effect.
+
+The retrieval layer continues to use corpus-aware rare query terms, generic-term normalization and exact grade matching. Regression tests cover all the listed failure modes and preserve clean abstention and restricted-document protections.
 
 ## Automated verification
 
-- `pytest -q`: **43 passed, 5 warnings**, 2.42 seconds.
+- `pytest --collect-only -q`: **47 tests collected**.
+- `pytest -q`: **47 passed, 0 failed, 0 skipped**, 5 SWIG/FAISS deprecation warnings; 2.30 seconds on the final rerun.
+- Test modules: API 6; Google Drive connector 7; processing 10; retrieval precision 6; storage and RAG 9; synchronization 9.
 - `pip check`: **No broken requirements found**.
-- `python -m compileall -q ...`: **Passed**.
-- API health: HTTP 200, `status: ok`.
-- Persistence: a new API process reloaded the same 15-document / 36-chunk / 36-vector state and returned the current 10-day refund answer.
+- `python -m compileall -q api connectors config database embedding llm processing search services`: **Passed**.
+- Python: **3.12.16**; pytest: **9.2.0**.
+- API health on production localhost:8000 and isolated validation localhost:8001: HTTP 200, `status: ok`; isolated API had FAISS 36 vectors, Ollama available and 15/8/36 document/index/chunk counts.
 
-The five warnings are SWIG/FAISS deprecation warnings from native bindings; no test failed.
+The five warnings are SWIG/FAISS deprecation warnings from native bindings; no test failed or was skipped. Production SQLite and FAISS SHA-256 hashes were captured before and after collection plus the complete test suite and were byte-identical.
 
 ## Security and configuration checks
 
-- `.env`, `.secrets/`, `data/`, `.venv/`, and `.local-backups/` are ignored by Git.
-- OAuth client JSON and token files are owner-only, mode `0600`.
+- `.env`, actual secret files under `.secrets/`, `data/`, `.venv/`, and `.local-backups/` are ignored by Git. The only tracked item under `.secrets/` is the empty `.gitkeep` placeholder.
+- OAuth client JSON and token files are owner-only, mode `0600`; token scope metadata confirms `drive.readonly` only.
 - Local connector configuration requests only `drive.readonly`; no Drive write scope is required by the connector. After the previous Nimbus RAG grant was revoked and OAuth was repeated, a local scope-inspection script returned exactly `['https://www.googleapis.com/auth/drive.readonly']`. A direct Drive folder listing and a subsequent read-only `/sync-drive` run both succeeded. The old token was retained as a local revoked-token backup and neither token file is part of the repository.
 - Restricted-folder documents are excluded by default; the CEO compensation query returned no source.
 - Runtime SQLite, vector indexes, audit JSON and backup files are not intended for repository publication.
@@ -153,15 +166,14 @@ The five warnings are SWIG/FAISS deprecation warnings from native bindings; no t
 ## GitHub submission
 
 - Repository: https://github.com/R-Deekshith/nimbus-rag
-- Owner: `R-Deekshith`
-- Visibility: **Public** (confirmed from the GitHub repository API during this audit). The assignment does not specify public/private visibility; confirm the intended sharing audience before submission.
-- Default branch: `main`.
-- Previously verified commit before this documentation reconciliation: `6f387b39c9433f3771ab5b0d1e607bed47a586bc`.
-- The GitHub repository and `main` branch are present and readable; the repository tree contains the expected application, test, documentation and sample-data paths.
-- This final documentation reconciliation is being committed to `main`; its resulting SHA is the authoritative updated submission revision.
-- A local Desktop Commander connection was unavailable during this pass, so local checkout cleanliness and local fast-forward synchronization after this remote documentation commit could not be rechecked here.
+- Owner: `R-Deekshith`.
+- Branch: `main`.
+- Starting local and remote commit at the beginning of this final submission pass: `da932db77c761805da970409f987e23878f0fe23`.
+- Commit message: `Fix RAG retrieval, grounding, and answer completeness`.
+- The final commit SHA, push result, remote/local SHA match and clean working-tree result are recorded in the execution handoff accompanying this report.
+- Repository visibility and settings were not changed.
 
-The commit contains application source, automated tests, documentation, environment template, requirements, and the instructor sample ZIP. It excludes `.env`, actual OAuth credential/token files, runtime SQLite/FAISS data, virtualenv, local backups and the duplicate extracted dataset.
+The submitted change set contains the reviewed application fixes, automated regression tests and relevant documentation. It excludes `.env`, actual OAuth credential/token files, runtime SQLite/FAISS data, virtualenv, local backups and validation artifacts.
 
 ## Optional items and remaining boundaries
 

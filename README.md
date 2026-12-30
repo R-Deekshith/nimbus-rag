@@ -8,7 +8,7 @@ Nimbus RAG is a local, single-operator document question-answering backend. It c
 
 The Google Drive connector is a real Google Drive API client. The repository also includes a separate local sample-data connector for offline parser and pipeline tests. **The local connector is not a mock of the Google Drive API and is never used by `POST /sync-drive`.**
 
-> **Target-Mac verification (30 December 2026):** The initial and change-detection Google Drive syncs returned HTTP 200. The change-detection sync updated the refund PDF, detected the renamed SOP and removed the trashed Leave Policy. After OAuth reauthorization, the replacement token was verified to contain only `drive.readonly`; Drive folder access succeeded and a further read-only sync returned HTTP 200 (15 discovered, no changes). The earlier real local SentenceTransformers/FAISS/Ollama audit passed 13/13 RAG scenarios, and the automated suite reported 43 passing tests. A fresh local rerun is not claimed by this documentation update. See [the verification report](docs/VERIFICATION_REPORT.md) for exact IDs, counts, sources, edge cases and limitations.
+> **Final target-Mac verification (30 December 2026):** The live Drive change-detection and post-OAuth read-only validation syncs are complete. The RAG fixes were verified against an isolated byte-for-byte copy of the current SQLite/FAISS data using the installed MiniLM embedder, persistent FAISS backend and Ollama `llama3.2:3b`: **13/13 live scenarios passed**. The full offline automated suite reports **47 passed, 0 failed, 0 skipped**. `pip check`, Python compilation, OAuth-scope and secret-permission checks passed. The production SQLite and FAISS hashes were identical before and after the test run. See [the verification report](docs/VERIFICATION_REPORT.md) for failure root causes, sample results and limitations.
 
 ## 1. Features
 
@@ -25,8 +25,9 @@ The Google Drive connector is a real Google Drive API client. The repository als
 - Stale chunk removal and index reconstruction from SQLite at startup and after sync.
 - Duplicate-content detection and promotion of a remaining duplicate if its primary copy disappears.
 - Archive exclusion and explicit Restricted-folder protection.
-- Evidence filtering, source filenames, page/section references and answer citations.
-- Prompt-injection-aware system instructions treating retrieved document text as untrusted evidence.
+- Corpus-aware relevance filtering, exact grade matching and bounded title-grounded expansion for broad document-summary questions.
+- Source filenames, page/section references and citation-aligned source lists; unrelated retrieved candidates are not returned as cited sources.
+- Prompt-injection defense: retrieved text is treated as untrusted evidence, and AI-directed instruction lines are removed from model context while preserving preceding factual text.
 - In-memory query cache invalidated after synchronization.
 - Per-document failure isolation and sync reports.
 
@@ -182,7 +183,7 @@ Open the interactive API documentation at `http://127.0.0.1:8000/docs` and healt
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Ollama API endpoint |
 | `OLLAMA_MODEL` | `llama3.2:3b` | Local generation model |
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | `1200` / `180` | Character-based chunk and overlap sizes |
-| `RETRIEVAL_TOP_K` | `6` | Maximum relevant chunks sent to the LLM |
+| `RETRIEVAL_TOP_K` | `6` | Default focused-query chunk cap; broad summaries may expand to at most 12 chunks in an explicitly named indexed document |
 | `RELEVANCE_THRESHOLD` | `0.25` | Minimum cosine similarity accepted by retrieval |
 | `OCR_ENABLED` / `OCR_DPI` | `true` / `220` | Scanned-PDF OCR controls |
 | `INDEX_RESTRICTED` | `false` | Restricted-folder indexing opt-in; also requires a separate secret |
@@ -292,7 +293,7 @@ Example response shape (illustrative values; document facts are from the Nimbus 
 }
 ```
 
-If no candidate meets the retrieval relevance checks, the response says that the information could not be found and returns no sources. The LLM is not called for an empty/irrelevant result set.
+If no candidate meets the retrieval relevance checks, the response says the information could not be found and returns no sources; the LLM is not called for an empty/irrelevant result set. Broad summary requests may inspect the local candidate set and expand only into indexed documents whose distinctive title terms are explicitly named in the query. This is a document-scoped recall path; it does not lower the global relevance threshold. Before evidence is sent to Ollama, AI-directed instruction lines are stripped from retrieved text, while factual text before an inline directive is retained. The response source list and chunk previews are then restricted to source labels cited by the generated answer.
 
 Restricted query example:
 
@@ -368,7 +369,7 @@ pytest --cov=api --cov=connectors --cov=database --cov=embedding \
   --cov=processing --cov=search --cov=services --cov-report=term-missing
 ```
 
-The latest target-Mac regression run completed with **43 passing tests and 5 deprecation warnings** (`pytest -q`). Most automated tests use deterministic `FakeEmbedder` and `FakeLLM` doubles for repeatability. Separately, 13 live `POST /ask` scenarios passed with the real SentenceTransformers model, FAISS index and Ollama `llama3.2:3b`; the test set includes positive answers, clean abstentions, restricted-content exclusion, precise source attribution and prompt-injection resistance. `pip check` and `compileall` also passed. See [Verification report](docs/VERIFICATION_REPORT.md).
+The final target-Mac automated regression run collected **47 tests** and completed with **47 passed, 0 failed, 0 skipped**, plus 5 SWIG/FAISS deprecation warnings (`pytest -q`; 2.30 seconds). Most automated tests use deterministic `FakeEmbedder` and `FakeLLM` doubles for repeatability; these are mocked unit/integration tests, not real-model evaluations. Separately, the recorded live `POST /ask` audit passed **13/13 scenarios** using the real SentenceTransformers `all-MiniLM-L6-v2` embedder, a FAISS snapshot and Ollama `llama3.2:3b`. That live audit covers positive answers, clean abstentions, restricted-content exclusion, source attribution, answer completeness and supplier prompt-injection resistance. `pip check` and `compileall` passed. See [Verification report](docs/VERIFICATION_REPORT.md).
 
 ## 11. Evaluation coverage and limitations
 
