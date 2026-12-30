@@ -2,7 +2,7 @@
 
 ## Current deployment status
 
-Nimbus RAG is verified as a local single-operator application. No cloud deployment, public API, paid infrastructure, billing activation or payment-card action was performed as part of this work.
+Nimbus RAG is a local single-operator application. Supported launch modes are native macOS services and a local Docker Compose package. No cloud deployment, public API, paid infrastructure, billing activation or payment-card action is authorized or required.
 
 The supported local shape is:
 
@@ -12,6 +12,7 @@ The supported local shape is:
 - SentenceTransformers model files stored locally.
 - SQLite and FAISS stored on the local filesystem.
 - Google Drive read access through the configured operator's OAuth or service-account credentials.
+- Docker Compose: frontend/Nginx bound to 127.0.0.1:5175 by default; backend is reachable only on the internal Compose network; Nginx injects the API key server-side; SQLite/FAISS, model cache and refreshable OAuth token use separate persistent named volumes. See the Docker guide.
 
 ## Local run
 
@@ -50,10 +51,20 @@ CORS is configured by an explicit comma-separated `CORS_ALLOWED_ORIGINS` list. O
 
 After `cd frontend && npm ci && npm run build`, the API can mount `frontend/dist` at `/`. This is convenient for a local single-operator install when API-key enforcement is not enabled. With `APP_API_KEY` configured, do not rely on the static browser client to authenticate; use a trusted server-side proxy/BFF.
 
-## Known dependency advisory
+## Dependency security status
 
-The audit on 30 December 2026 upgraded Pillow to the latest PyPI release then available, 13.0.0. `pip-audit` still reports CVE-2026-137940 against that release; the upstream Pillow project had not published a patched stable version at the time of checking. The described trigger is in ImageMath integer division/modulo operations with a crafted mode-I image and a -1 operand. Nimbus does not call Pillow ImageMath in its application code, but the dependency advisory remains open and must be rechecked before public deployment. Do not claim the Python dependency audit is clean.
+The earlier Pillow CVE-2026-137940 exposure was removed from Nimbus dependency inputs and lockfiles on 30 December 2026. The prior Pillow dependency was used only through pytesseract in scanned-PDF OCR. OCR now uses PyMuPDF built-in Page.get_textpage_ocr with the system Tesseract executable and language data. Pillow and pytesseract are absent from requirements.txt, requirements-prod.in and both compiled lockfiles; a regression test rejects their reintroduction into runtime OCR source. The scanned vendor agreement OCR test passed on macOS and inside the final Apple Silicon Docker image. pip-audit against both complete pinned/hash-locked requirement sets using OSV reported no known vulnerabilities. The original upstream Pillow advisory remains relevant if Pillow is reintroduced; re-audit each dependency change and release. See [Security audit](SECURITY_AUDIT.md), including the outstanding container OS-package exception.
+
+The app still requires the system Tesseract installation and language data configured by OCR_LANGUAGE and TESSDATA_PREFIX (when set). Docker installs the English Tesseract package by default; additional OCR languages must be added to the image explicitly.
+
+## Local launch verification
+
+The Docker Compose build, health checks, local Ollama answer/citation, scanned-PDF OCR, read-only Google Drive sync through the UI, all 13 real-model evaluation cases, restart persistence and backup restore have been exercised on the target Apple Silicon Mac. Latest exact counts and integrity evidence are in VERIFICATION_REPORT.md.
+
+## Container OS-package security exception
+
+The backend Docker image is based on Debian 13 Trixie and remains non-clean in Trivy: 40 distinct HIGH and one CRITICAL OS-package CVE are marked affected (95 HIGH package records plus one CRITICAL package record). The frontend Alpine image had zero findings. The local-only exception and code-path analysis are documented in SECURITY_AUDIT.md. The backend runs UID 999 with all capabilities dropped, no-new-privileges, a read-only root filesystem and only the intended persistent volumes writable; the only host-published entry is Nginx on 127.0.0.1. This exception is not permission to expose the service on a LAN/internet or publish the backend image. Recheck on the next Trixie/Tesseract security update and before each release.
 
 ## Deployment intentionally not performed
 
-No public DNS, managed database, cloud runtime, object storage, CI/CD deployment or paid subscription was configured. Treat these as future work, not completed deliverables.
+No public DNS, managed database, public cloud runtime, object storage, multi-user identity provider or paid subscription was configured. Treat these as future work, not completed deliverables.

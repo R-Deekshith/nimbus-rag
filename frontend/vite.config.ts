@@ -27,7 +27,7 @@ export default defineConfig(({ mode }) => {
     envPrefix: "VITE_",
     server: {
       host: "127.0.0.1",
-      port: 5173,
+      port: Number(process.env.NIMBUS_VITE_PORT || 5173),
       strictPort: true,
       proxy: {
         "/health": proxyConfig,

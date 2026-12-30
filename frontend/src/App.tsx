@@ -109,7 +109,8 @@ function DocumentRow({ document }: { document: DocumentItem }) {
 function SyncStats({ result }: { result: SyncResult }) {
   const stats: [string, number][] = [
     ["Discovered", result.files_discovered], ["Added", result.files_added],
-    ["Updated", result.files_updated], ["Removed", result.files_deleted],
+    ["Updated", result.files_updated], ["Renamed", result.files_renamed],
+    ["Removed", result.files_deleted], ["Promoted", result.files_promoted],
     ["Skipped", result.files_skipped], ["Failures", result.processing_failures],
     ["Chunks", result.chunks_created]
   ];

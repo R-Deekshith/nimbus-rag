@@ -1,6 +1,6 @@
 # Nimbus RAG — Assignment Evaluation Checklist
 
-**Last updated:** 30 December 2026 (Asia/Kolkata). Historical test evidence and the post-OAuth sync are distinguished below.
+**Last updated:** 30 December 2026 (Asia/Kolkata). The dated final execution addendum at the bottom is authoritative; older 47/55-test entries are historical baselines.
 
 Status meanings:
 - **Verified:** checked through an automated test or live target-Mac run.
@@ -70,27 +70,53 @@ Status meanings:
 - [x] No obvious API-key/private-key patterns found in source/document files.
 - [x] API remains bound to loopback; no public deployment.
 - [x] README, architecture, traceability, sample questions and verification report are present; the five submission-facing documents are reconciled in the final documentation commit.
-- [x] Automated test suite — **55 passed, 0 failed; 5 FAISS/SWIG deprecation warnings** (latest target-Mac run, 30 December 2026).
+- [x] Automated test suite — **59 passed, 0 failed; 5 FAISS/SWIG deprecation warnings** (latest target-Mac run, 30 December 2026).
 - [x] `pip check` — no broken requirements.
 - [x] Python `compileall` — passed.
 - [x] GitHub repository and `main` branch — `https://github.com/R-Deekshith/nimbus-rag`; final commit and remote file tree verified. Repository visibility/settings were not changed.
-- [ ] Docker bonus — optional, not built.
-- [ ] Cloud deployment — optional, not performed.
+- [x] Docker Compose local single-operator packaging — Apple Silicon backend and frontend images built; services healthy; OAuth token volume, Tesseract OCR, persistent data, API proxy, restart and restore verified.
+- [x] Cloud deployment — NOT APPLICABLE to the immediate local single-operator launch; public multi-user deployment remains a future architecture project.
 
 ## Remaining boundaries
 
-The assignment source is the Slack PDF `AI_Platform_Engineer_RAG_Assignment (1).pdf` in `#ai-for-interdisciplinary-applications`. Docker and cloud deployment remain optional. This is a single-operator local prototype, not a multi-tenant service. Do not expose it beyond loopback without adding identity and authorization controls.\n\n
+The assignment source is the Slack PDF `AI_Platform_Engineer_RAG_Assignment (1).pdf` in `#ai-for-interdisciplinary-applications`. Docker and cloud deployment remain optional. This is a single-operator local prototype, not a multi-tenant service. Do not expose it beyond loopback without adding identity and authorization controls.
+
+
 ## Full-stack frontend completion — 30 December 2026
 
 - [x] React + TypeScript + Vite application — dashboard, chat, source references, knowledge-base metadata, guarded sync flow, settings.
 - [x] API integration — /health, /ask, /sync-drive, /documents, /sync-history; server-side API-key injection is not exposed to browser code.
 - [x] Frontend typecheck, lint, component tests and production build — passed.
-- [x] Playwright — default run 5 passed, 3 live tests skipped by design; explicit isolated-API run 7 passed, 1 live Drive-sync test skipped.
-- [x] Current backend suite after final guard-test edit — 55 passed, 0 failed.
+- [x] Playwright — default run 5 passed / 5 live tests skipped by opt-in; explicit live Docker UI run 5/5 passed.
+- [x] Current backend suite after OCR dependency-removal and Docker setup tests — 59 passed, 0 failed.
 - [x] Current live RAG audit — 13/13 scenarios passed against copied SQLite/FAISS data and real MiniLM/Ollama.
 - [x] SQLite integrity, foreign keys and exact FAISS/SQLite vector-ID parity — passed.
-- [x] Gitleaks source-submission scan — 73 files scanned, 0 findings.
-- [x] Live Google Drive synchronization in this execution — intentionally not run; no /sync-drive request was sent.
-- [ ] GitHub development-branch push — held because GitHub reports the repository as public, although the task described it as private. No merge to main.
-- [ ] Python dependency vulnerability scan — one known Pillow CVE-2026-137940 remains open; pip-audit reports no fixed release.
+- [x] Gitleaks — current source scan 91 files / 0 findings; full seven-commit history scan / 0 findings after two reviewed YOUR_APP_API_KEY placeholder false-positive fingerprints were allowlisted.
+- [x] Live Google Drive UI synchronization — two actual UI sync runs returned HTTP 200; each discovered 15 files, skipped 4, isolated 3 known processing failures; the second run was idempotent (all mutation counts zero).
+- [x] Existing GitHub development branch and draft PR #1 verified; latest completion changes are local until their final tested commit is pushed. Main remains unchanged.
+- [x] Python dependency vulnerability scan — all three complete pinned/hash-locked requirement files (development, production and pip bootstrap) reported no known vulnerabilities using OSV after Pillow/pytesseract removal; see SECURITY_AUDIT.md.
+- [x] Frontend Docker Trivy scan — zero findings.
+- [ ] Backend Docker Trivy scan — NOT CLEAN: Debian Trixie backend has 40 HIGH and 1 CRITICAL distinct CVE marked affected. A local-only, time-limited exception is documented and enforced by container hardening; public backend-image publication is blocked.
 \n
+
+## Final local-launch verification addendum — 30 December 2026
+
+This addendum supersedes earlier test counts and “not run” notes above where they conflict.
+
+- [x] Backend pytest: 59 passed, 0 failed; five FAISS/SWIG deprecation warnings.
+- [x] Ruff, Python compileall, Bandit and pip check passed.
+- [x] Frontend TypeScript, ESLint, Vitest 5/5 and production Vite build passed; npm production audit 0 vulnerabilities.
+- [x] Default Playwright: 5 passed, 5 skipped (live tests require explicit opt-in); explicit live Docker UI Playwright: 5 passed (dashboard, real Ollama citation, real Drive sync twice, 13-case chat matrix, Ollama-unavailable state).
+- [x] Live UI RAG: all 13/13 assignment scenarios passed with real MiniLM embeddings, FAISS and Ollama llama3.2:3b.
+- [x] Live Google Drive UI sync: two HTTP 200 runs; both discovered 15 files, skipped 4, reported 3 isolated processing failures (password-protected PDF, corrupt PDF, empty TXT), and created 0 chunks. The second run's mutation counters were all zero. Source Drive remains read-only.
+- [x] Docker Compose: Apple Silicon images built; backend and frontend healthy; frontend bound only to 127.0.0.1:5175; backend port not published; API key injected by Nginx server-side; Ollama API not published.
+- [x] Docker scanned-PDF OCR: actual scanned vendor agreement returned Kaveri Logistics and 45 days in the final container.
+- [x] Docker persistence: backend restart restored healthy status and retained 15 documents, 8 indexed documents, 36 chunks and 36 FAISS vectors.
+- [x] Backup / restore: pre-sync SQLite/FAISS archive extracted to a separate test volume; SQLite quick check ok, zero FK violations, 15 documents, 36 chunks, FAISS IndexIDMap2 dimension 384 / 36 vectors, exact vector-ID parity.
+- [x] Post-sync Docker integrity: SQLite quick_check ok, zero FK violations, 15 documents, 36 chunks; FAISS 36 vectors and exact ID parity. FAISS SHA-256 unchanged pre/post sync; SQLite hash changed because sync-history rows were recorded.
+- [x] Security scans: source Gitleaks 91 files / zero findings; full seven-commit history scan / zero findings after reviewed placeholder false-positive allowlist; pip-audit OSV on development and production complete hash locks / no known vulnerabilities; npm production audit / zero vulnerabilities.
+- [ ] Fresh independent GitHub clone installation and clean-environment end-to-end verification — pending final tested branch push.
+- [ ] Reviewed PR merge, version tag and GitHub Release — pending clean-clone and final release gates.
+- [ ] Physical demo recording — pending user recording; script and privacy checklist are prepared in DEMO_GUIDE.md.
+
+Docker data is separate from the native Mac data directory. Live UI tests did not write to Drive source files. The current local Docker UI is at http://127.0.0.1:5175 and is not publicly deployed. The backend Trivy exception remains local-only and must be rechecked before any broader deployment.

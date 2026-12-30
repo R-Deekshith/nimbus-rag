@@ -236,3 +236,106 @@ The full JSON response record (including answer text and returned sources) remai
 - The chat-first application UI is served locally at http://127.0.0.1:5173; the isolated API at http://127.0.0.1:8003. These are local development services, not permanent hosting.
 - GitHub reports the repository as public, contrary to the private-repository requirement stated for this project. No push was made while this visibility discrepancy remained unresolved. Review repository Settings before publishing.
 \n
+
+## Current local launch verification — authoritative 30 December 2026 addendum
+
+This section is the current source of truth for the final local single-operator launch. Earlier verification sections document historical states (47/55-test runs, previous port numbers and pre-OCR-removal Pillow exposure); the results below supersede their older outcomes.
+
+### Repository state at the time of this addendum
+
+- Repository: https://github.com/R-Deekshith/nimbus-rag (public).
+- Local branch: feature/nimbus-fullstack-ui.
+- Last previously published development commit: 030ae9bfca5164d0286441d3db0dae6c51d03538.
+- Draft pull request: https://github.com/R-Deekshith/nimbus-rag/pull/1, targeting main.
+- Docker, OCR hardening, live Playwright and documentation completion changes are local uncommitted work at the time this addendum is written. Main remains unchanged.
+- Local .env, .env.docker, .secrets, data, model cache, backups, Playwright artifacts and browser profiles are excluded from the intended Git submission.
+
+### Final backend/frontend verification
+
+- Backend pytest: 59 passed, 0 failed; five FAISS/SWIG deprecation warnings.
+- pip check: no broken requirements.
+- Ruff: all checks passed.
+- Python compileall: passed.
+- Bandit: zero findings.
+- Frontend: TypeScript typecheck passed; ESLint passed; Vitest 5 passed; production Vite build passed (2,246 modules; JS 248.51 kB / 77.95 kB gzip; CSS 17.23 kB / 4.46 kB gzip).
+- npm audit --omit=dev: zero production vulnerabilities.
+- Default Playwright: five deterministic workspace tests passed and five live tests skipped because the default command intentionally requires explicit opt-in.
+- Explicit live Docker UI Playwright: 5 passed. The tests exercised the real health dashboard, Ollama generation and PDF citation, Google Drive sync twice, all 13 RAG cases through the UI, and the Ollama-unavailable UI state.
+
+### Live Google Drive synchronization and real UI evaluation
+
+The actual React/Nginx frontend at http://127.0.0.1:5175 triggered two read-only Google Drive syncs through the UI. Both returned HTTP 200.
+
+| Backend response field | Sync 1 | Sync 2 |
+|---|---:|---:|
+| Files discovered | 15 | 15 |
+| Files added | 0 | 0 |
+| Files updated | 0 | 0 |
+| Files renamed | 0 | 0 |
+| Files deleted | 0 | 0 |
+| Files promoted | 0 | 0 |
+| Files skipped | 4 | 4 |
+| Processing failures | 3 | 3 |
+| Chunks created | 0 | 0 |
+
+The second run was idempotent. The four skipped items are archived/restricted/unsupported records. Three per-document processing failures were isolated to the password-protected PDF, corrupt PDF and empty TXT. They did not stop synchronization. No source Drive documents were created, modified, renamed or deleted. The live UI suite also passed all thirteen answer/citation/abstention scenarios; the three abstention cases (deleted Leave Policy, missing stock-options policy, restricted compensation) returned no citations.
+
+### Pillow advisory assessment
+
+The prior Pillow/pytesseract runtime dependency was removed from requirements.txt, requirements-prod.in, requirements-lock.txt and requirements-prod-lock.txt. The PDF processor now uses PyMuPDF built-in Page.get_textpage_ocr with system Tesseract and language data. The runtime OCR path does not use Pillow, pytesseract, ImageMath or subprocess.
+
+The scanned vendor agreement was tested on macOS and inside the final Docker image. Both extracted the Kaveri Logistics name and 45-day payment term. A regression guard checks against reintroducing Pillow/pytesseract or the subprocess OCR bridge into the OCR runtime.
+
+pip-audit using the OSV vulnerability service against the full pinned/hash-locked development and production requirement sets returned No known vulnerabilities found for both. The historical upstream Pillow advisory remains relevant if Pillow is reintroduced; the finding is removed from Nimbus's current dependency graph, not fixed upstream by a new Pillow release. See SECURITY_AUDIT.md.
+
+### Docker build, runtime and secret handling
+
+- Docker Engine: Apple Silicon / aarch64.
+- Production backend image built from requirements-prod-lock.txt using --require-hashes, CPU-only PyTorch and system Tesseract.
+- Frontend image built with Node 24, npm ci and the Vite production build.
+- Backend and frontend containers both healthy after build and restart.
+- Frontend host binding: 127.0.0.1:5175. Backend port 8000 is not published to the host. Ollama remains on the host and is not published by Compose.
+- API key is generated in ignored .env.docker, and Nginx injects it server-side; it is not in browser JavaScript. Docker build context excludes secrets, env files, data, backups, virtual environments and model caches.
+- Original .secrets mount is read-only. OAuth token state is seeded into a separate Docker named volume on first startup, with mode 0600, so Google refresh can persist without writing to the host source token. Its inspected scope is https://www.googleapis.com/auth/drive.readonly; the host token hash remained unchanged.
+- Docker OCR passed on the actual scanned vendor agreement.
+- Backend restart returned the service to healthy status and retained 15 documents, 8 indexed documents, 36 chunks and 36 FAISS vectors.
+
+### Backup, restore and data integrity
+
+Before the live UI tests, the isolated Docker SQLite/FAISS volume was stopped and archived. The archive SHA-256 is recorded in the Git-ignored .local-backups/launch-20261230 directory. The archive was extracted into a separate test volume. Restore verification returned SQLite quick_check=ok, zero foreign-key violations, 15 documents, 36 chunks, FAISS IndexIDMap2 dimension 384 with 36 vectors and exact SQLite/FAISS vector-ID parity.
+
+After live sync and restart, the active Docker volume still had 15 documents, 36 chunks, 36 FAISS vectors and exact ID parity. SQLite quick_check remained ok; foreign-key violations were zero. FAISS hash matched pre-sync FAISS hash; SQLite hash changed because the sync attempts were recorded in history. Native Mac data files remain separate from the Docker named volume.
+
+### Secret scanning and dependency security
+
+- Current source/config/docs scan: 91 files, zero Gitleaks findings.
+- Full Git history scan: seven commits, zero findings after review of two historical false positives. Both matches were literal YOUR_APP_API_KEY placeholders in README curl examples, not usable credentials; exact fingerprints are in .gitleaksignore.
+- Python development lock OSV audit: no known vulnerabilities.
+- Python production lock OSV audit: no known vulnerabilities.
+- npm production audit: zero vulnerabilities.
+- Bandit: zero findings.
+- OAuth client and token files remain local-only and are not part of the repository.
+
+### Remaining gates
+
+- Independent clean clone from the final pushed development branch, install only from committed lockfiles, and verify README startup instructions.
+- Final completion commit/push to feature/nimbus-fullstack-ui, remote SHA verification and final review of PR #1.
+- Merge into main, final post-merge test run, version tag and GitHub Release only after the clean-clone gate passes.
+- Physical demo recording remains pending the user's recording. The demonstration sequence and privacy checklist are in DEMO_GUIDE.md.
+
+The supported launch target remains the local single-operator application. No cloud deployment, public multi-user endpoint or paid infrastructure was created.
+
+
+### Final container privilege and Trivy verification
+
+The final Compose backend configuration was applied after the prior live tests:
+- Runtime user: UID 999 (nimbus); effective capability mask: zero.
+- Docker inspection: privileged false; CapDrop ALL; no-new-privileges true; read-only root filesystem true; pids_limit 256.
+- /tmp is a 512 MiB tmpfs with noexec,nosuid,nodev.
+- Writable mounts are limited to the persistent SQLite/FAISS volume, SentenceTransformers model cache and dedicated OAuth-token volume; the host secrets mount remains read-only.
+- Backend health returned HTTP 200 after the hardening change. The real scanned vendor agreement OCR passed with the read-only root filesystem.
+- The complete live Docker UI Playwright suite passed 5/5 after the hardening, including two Google Drive sync runs and the 13-case chat evaluation.
+- Final Trivy all-severity inventory after pip upgrade: backend Debian 13.8, 524 package records / 338 distinct CVEs; 93 HIGH package records marked affected across 40 distinct HIGH CVEs, plus one CRITICAL affected CVE (CVE-2026-6653), one fix-deferred HIGH record and one stale/fixed setuptools base-layer record. Runtime setuptools is verified as 84.2.1; Trivy's stale 70.3.0 metadata entry is marked fixed. Frontend Alpine 3.24.4: zero findings.
+- The remaining OS-package findings are not marked as fixed. Debian's tracker labels several Trixie issues no-DSA/minor; code-path analysis, lack of relevant user input surfaces, non-root execution, zero capabilities, read-only root and loopback-only publication justify a time-limited local-only exception. This does not make the backend image scan clean. Public backend image publication and multi-user hosting remain blocked. See SECURITY_AUDIT.md for the risk register and source references.
+
+The current local release decision is PASS WITH DOCUMENTED, TIME-LIMITED OS-PACKAGE EXCEPTION for the single-operator launch only. It is not a public service security clearance.

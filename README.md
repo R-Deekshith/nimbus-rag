@@ -6,11 +6,11 @@
 
 Nimbus RAG is a local, single-operator document question-answering application with a React/TypeScript web UI and a FastAPI backend. It connects to a selected Google Drive folder, downloads supported documents, extracts and normalizes content, creates page/section-aware chunks, generates local embeddings, persists metadata and vectors, and answers questions using retrieved evidence through a configurable local Ollama model.
 
-The React web application is deliberately chat-first: ask a question on the main screen and inspect its source citations. Compact navigation provides the document list, guarded Drive synchronization and service settings. Counts and responses come from the API, not hard-coded demo content.
+The React web application is deliberately chat-first: ask a question on the main screen and inspect its source citations. Compact navigation provides the document list, guarded Drive synchronization and service settings. Counts and responses come from the API, not hard-coded demo content. For the tested local Docker launch, run the Docker environment setup script and Compose commands in docs/DOCKER.md, then open http://127.0.0.1:5175.
 
 The Google Drive connector is a real Google Drive API client. The repository also includes a separate local sample-data connector for offline parser and pipeline tests. **The local connector is not a mock of the Google Drive API and is never used by `POST /sync-drive`.**
 
-> **Latest target-Mac full-stack verification (30 December 2026):** The backend suite passes **55/55 tests**; frontend typecheck, ESLint, **5/5 component tests**, production build and production-dependency audit pass. Playwright passes **5/5** default UI tests; with live API checks explicitly enabled against a disposable data copy, it passes **7 tests with 1 live Drive-sync test skipped**. The real MiniLM + FAISS + Ollama RAG audit passes **13/13 scenarios** on an isolated SQLite/FAISS snapshot. SQLite integrity, foreign keys and FAISS/SQLite vector-ID parity pass; production data hashes remain unchanged. pip check, Ruff, Python compilation and Bandit pass (0 findings). pip-audit reports one open Pillow advisory (CVE-2026-137940; no pip fix version is listed). No Drive sync, public deployment, main merge or GitHub push was performed. See the [verification report](docs/VERIFICATION_REPORT.md) for the evidence and remaining boundaries.
+> **Latest verified local-launch results (30 December 2026):** Backend 59/59; frontend 5/5; TypeScript, ESLint and production build passed; npm production audit 0 vulnerabilities; all three hash-locked Python dependency files (development, production and pip bootstrap) returned no known vulnerabilities from OSV after Pillow/pytesseract removal. Default Playwright: 5 passed / 5 live tests skipped by opt-in; explicit live Docker UI Playwright: 5/5 passed, including real Ollama citation, two read-only Google Drive syncs and all 13 assignment scenarios. Docker images built on Apple Silicon, containers healthy on loopback, read-only rootfs/capability restrictions, restart persistence and backup/restore passed. Python/npm dependency audits are clean; Trivy still reports 40 HIGH and 1 CRITICAL affected Debian OS-package CVEs in the backend image, accepted only for this restricted local launch and documented in docs/SECURITY_AUDIT.md. Public backend image publication is blocked. A clean independent GitHub clone/install and final main-branch release checks remain pending.
 
 ## 1. Features
 
@@ -65,7 +65,7 @@ flowchart TD
 | API | FastAPI + Pydantic | Typed request/response validation and OpenAPI documentation |
 | Drive | Google Drive API v3 | Actual authenticated folder listing, download and Google Docs export |
 | Document extraction | PyMuPDF, python-docx, Python codecs | Local PDF/DOCX/TXT processing |
-| OCR | Tesseract via pytesseract | Free OCR for scanned PDFs |
+| OCR | PyMuPDF integrated Tesseract OCR (system Tesseract + tessdata; no Pillow/pytesseract) | Free OCR for scanned PDFs |
 | Embeddings | `all-MiniLM-L6-v2` by default | Compact local sentence embedding model; configurable |
 | Vector search | FAISS | Explicitly allowed by the assignment; avoids an additional search server |
 | Metadata | SQLite | Persistent local metadata, chunk text and embedding records |
@@ -96,7 +96,7 @@ nimbus-rag/
 │   └── embedder.py             # SentenceTransformers adapter
 ├── llm/
 │   └── ollama_client.py        # Local LLM client and grounded system prompt
-├── processing/
+├── processing/                 # PDF, DOCX, TXT parsing, OCR and chunking
 │   ├── chunker.py
 │   ├── document_processor.py
 │   ├── pdf_processor.py
@@ -107,9 +107,7 @@ nimbus-rag/
 │   ├── rag_service.py
 │   └── sync_service.py
 ├── scripts/
-│   ├── authorize_google_drive.py
-│   ├── extract_sample_data.py
-│   └── index_local_dataset.py
+├── scripts/                    # OAuth, sample extraction, local indexing and Docker setup
 ├── tests/                      # Pytest unit and integration-style tests
 ├── docs/                       # Architecture, audit and test reports
 ├── sample_data/
@@ -128,7 +126,7 @@ nimbus-rag/
 - Python **3.12** recommended for the assignment target.
 - Node.js **22.12+** and npm for the React frontend (tested with Node 24.22.2 and npm 11.19.1).
 - Git is optional; no repository operation is required to run this project.
-- Tesseract OCR for scanned PDFs. On macOS:
+- Tesseract OCR for scanned PDFs. PyMuPDF uses its built-in Page.get_textpage_ocr API; install the system executable and requested language data. On macOS:
   ```bash
   brew install tesseract
   ```
@@ -148,8 +146,8 @@ From the project directory:
 python3.12 --version
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
+python -m pip install --require-hashes -r requirements-bootstrap-lock.txt
+python -m pip install --index-url https://pypi.org/simple --extra-index-url https://download.pytorch.org/whl/cpu --require-hashes -r requirements-lock.txt
 cp .env.example .env
 ```
 
@@ -414,7 +412,7 @@ pytest --cov=api --cov=connectors --cov=database --cov=embedding \
   --cov=processing --cov=search --cov=services --cov-report=term-missing
 ```
 
-The latest target-Mac backend regression run collected **55 tests** and completed with **55 passed, 0 failed**, plus five FAISS/SWIG deprecation warnings. The React frontend passed TypeScript, ESLint, 5 component tests, production build and npm audit --omit=dev (0 production vulnerabilities). The default Playwright run passed 5 UI tests and skipped 3 opt-in live tests; when explicitly pointed to the disposable API, 7 tests passed and the live Google Drive sync test was intentionally skipped. The separate real-model /ask audit passed **13/13 scenarios** using MiniLM, FAISS and Ollama llama3.2:3b on an isolated dataset. pip check, Ruff, compileall and Bandit (0 findings) passed. pip-audit reports one unresolved Pillow advisory; see [deployment readiness](docs/DEPLOYMENT.md). See [Verification report](docs/VERIFICATION_REPORT.md).
+Latest results are recorded in docs/VERIFICATION_REPORT.md. Current results: backend 59 passed; frontend component tests 5 passed; TypeScript, ESLint, Vite build, pip check, Ruff, compileall and Bandit passed; npm production audit 0 vulnerabilities; all three Python lockfiles (development, production and pip bootstrap) reported no known vulnerabilities from OSV; default Playwright 5 passed / 5 live tests skipped by opt-in; explicit live frontend suite 5 passed, including real Drive sync twice and the full 13-scenario chat evaluation.
 
 ## 12. Evaluation coverage and limitations
 
@@ -425,18 +423,31 @@ Known limitations:
 - **Live-verified on the target Mac:** Google OAuth access, recursive Drive listing, native Google Docs export, both real Drive syncs, real SentenceTransformers inference, persistent FAISS, and Ollama generation.
 - The active post-sync runtime index contains 15 Drive document records, 8 indexed documents, 36 chunks and 36 FAISS vectors. Local fixture index records were removed after a verified SQLite/FAISS backup; the original fixture archive remains in `sample_data/`.
 - The final 13-question live set passed. Corpus-aware lexical filtering, explicit grade matching and stricter named-document expansion prevent generic overlap from producing unrelated source citations. Missing and restricted questions return no sources.
-- OCR requires the system Tesseract executable and the requested language pack. The Nimbus scanned PDF OCR test passed with the available Tesseract executable.
+- OCR requires the system Tesseract executable and requested language data. The scanned Kaveri Logistics agreement was OCR-processed successfully on macOS and inside the final Docker image using PyMuPDF integrated Tesseract.
 - The locked PDF cannot be processed without a valid password. No password was supplied in the Nimbus package.
 - Native Google Docs export supplies text rather than PDF page layout; section references are included where headings can be identified, but precise Google Docs page numbers are not available.
 - This is a single-operator local prototype, not a multi-tenant service. It does not mirror per-user Google Drive ACLs after data is indexed. Do not expose it publicly without a proper identity/authorization design.
 - The folder-based Restricted gate is an explicit local access-control layer, not an enterprise HR authorization system.
 - The sync implementation performs recursive folder listings on each full sync and compares metadata/content fingerprints. It does not yet use the Google Drive Changes API token feed.
 - OCR is for PDF pages. Arbitrary images such as `Office_Photo.png` are deliberately skipped.
-- Docker and cloud deployment are not included because the target is a low-cost native macOS run. Review [deployment readiness](docs/DEPLOYMENT.md) before exposing this single-operator app outside localhost.
-- The dependency audit on 30 December 2026 reports one outstanding Pillow CVE-2026-137940 for the installed Pillow 13.0.0; no patched pip release is listed by the current advisory. The issue affects Pillow ImageMath integer division/modulo for a crafted mode-I image; Nimbus OCR uses Pillow to open rendered PDF images but does not call ImageMath. Treat this as an open dependency risk and recheck before public deployment ([GitHub advisory](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)).
+- Docker Compose support for a local single-operator run is documented in [Docker deployment](docs/DOCKER.md). It stores its SQLite/FAISS data in a separate named Docker volume and proxies the backend API key server-side. Cloud deployment is not included; review [deployment readiness](docs/DEPLOYMENT.md) before exposing the application outside localhost.
+- **Pillow advisory remediation (30 December 2026):** Nimbus no longer depends on Pillow or pytesseract. PDF OCR uses PyMuPDF built-in Page.get_textpage_ocr with system Tesseract and language data. Regression tests prevent reintroducing the vulnerable packages or subprocess OCR bridge. The scanned vendor agreement passed on macOS and Docker. Both hash-locked Python requirement sets returned no known vulnerabilities from OSV. The separate backend Docker OS-package scan still has an accepted local-only exception; see docs/SECURITY_AUDIT.md.
 
 ## 13. Submission notes
 
 The project contains the FastAPI backend, React/TypeScript/Vite frontend, dependency locks, environment templates, README, automated/browser tests, instructor sample ZIP, architecture diagram, frontend/API/deployment guides, dataset audit, sample queries and verification report. The generated ZIP should exclude `.env`, OAuth secrets, local model data, SQLite databases and vector-index files.
 
-GitHub publication is tracked separately in the verification report. The GitHub API reported this repository as **public** at the time of the final documentation audit; the assignment does not prescribe repository visibility. Confirm the intended audience and switch it to private in GitHub Settings if public access is not intended. No deployment or paid resource was created. Docker and deployment remain optional and are not claimed as completed.
+GitHub repository visibility is **public**. The published feature/nimbus-fullstack-ui branch is under draft pull request #1 targeting main. The Docker/OCR hardening and live-acceptance work is part of feature/nimbus-fullstack-ui under draft PR #1; main remains unchanged. No public cloud deployment or paid resource has been created.
+
+
+## Demo recording
+
+The application is prepared for a real demonstration. Follow docs/DEMO_GUIDE.md after the local launch is finalized and the release checklist is satisfied. Do not commit the recording into Git; it will be added to the GitHub Release as an asset after it is supplied.
+
+## Security audit
+
+See docs/SECURITY_AUDIT.md for the current advisory assessment, secret scans, dependency scans and local-only security boundary.
+
+## Reproducible Python dependencies
+
+The native development/test environment is pinned by the universal, hash-verified requirements-lock.txt. The container uses the separate runtime-only requirements-prod-lock.txt. Regenerate both from their input manifests with uv pip compile when dependencies change.

@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+!.env.docker.example
 .secrets/*
 !.secrets/.gitkeep
 .venv/
@@ -26,3 +27,8 @@ frontend/test-results/
 
 # Local demo recordings and browser profiles
 demo/*.mov
+.env.docker
+.cache/
+demo/*.mp4
+demo/*.m4v
+demo/*.webm

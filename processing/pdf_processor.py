@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from io import BytesIO
+import os
+from pathlib import Path
 
 import pymupdf as fitz
 
@@ -60,16 +61,43 @@ class PDFProcessor:
         )
 
     def _ocr_page(self, page: fitz.Page) -> str:
-        try:
-            import pytesseract
-            from PIL import Image
-        except ImportError as exc:
-            raise DocumentProcessingError("OCR was needed but pytesseract/Pillow is not installed.") from exc
+        """Extract OCR text with PyMuPDF's Tesseract integration (no Python image bridge)."""
+        tessdata = self._find_tessdata()
+        languages = tuple(part.strip() for part in self.ocr_language.split("+") if part.strip())
+        missing = [language for language in languages if not (tessdata / f"{language}.traineddata").is_file()]
+        if missing:
+            raise DocumentProcessingError(
+                "Tesseract language data is missing for: " + ", ".join(missing)
+            )
 
-        scale = self.ocr_dpi / 72.0
-        pixmap = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
-        image = Image.open(BytesIO(pixmap.tobytes("png")))
         try:
-            return pytesseract.image_to_string(image, lang=self.ocr_language)
+            text_page = page.get_textpage_ocr(
+                language=self.ocr_language,
+                dpi=self.ocr_dpi,
+                full=True,
+                tessdata=str(tessdata),
+            )
+            return page.get_text("text", textpage=text_page)
         except Exception as exc:
             raise DocumentProcessingError(f"Tesseract OCR failed: {exc}") from exc
+
+    @staticmethod
+    def _find_tessdata() -> Path:
+        configured = os.getenv("TESSDATA_PREFIX")
+        candidates = [
+            Path(configured).expanduser() if configured else None,
+            Path("/opt/homebrew/share/tessdata"),
+            Path("/opt/homebrew/share/tesseract-ocr/5/tessdata"),
+            Path("/usr/local/share/tessdata"),
+            Path("/usr/local/share/tesseract-ocr/5/tessdata"),
+            Path("/usr/share/tesseract-ocr/5/tessdata"),
+            Path("/usr/share/tesseract-ocr/4.00/tessdata"),
+            Path("/usr/share/tessdata"),
+        ]
+        for candidate in candidates:
+            if candidate is not None and candidate.is_dir():
+                return candidate
+        raise DocumentProcessingError(
+            "Tesseract language data was not found. Install the required language packs "
+            "or set TESSDATA_PREFIX to the tessdata directory."
+        )
