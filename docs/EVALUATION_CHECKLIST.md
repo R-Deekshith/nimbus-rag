@@ -96,7 +96,7 @@ The assignment source is the Slack PDF `AI_Platform_Engineer_RAG_Assignment (1).
 - [x] Existing GitHub development branch and draft PR #1 verified; latest completion changes are local until their final tested commit is pushed. Main remains unchanged.
 - [x] Python dependency vulnerability scan — all three complete pinned/hash-locked requirement files (development, production and pip bootstrap) reported no known vulnerabilities using OSV after Pillow/pytesseract removal; see SECURITY_AUDIT.md.
 - [x] Frontend Docker Trivy scan — zero findings.
-- [ ] Backend Docker Trivy scan — NOT CLEAN: Debian Trixie backend has 40 HIGH and 1 CRITICAL distinct CVE marked affected. A local-only, time-limited exception is documented and enforced by container hardening; public backend-image publication is blocked.
+- [ ] Backend Docker Trivy scan — NOT CLEAN: 95 HIGH and 1 CRITICAL package records (42 distinct HIGH CVE IDs; 40 affected HIGH IDs). Runtime hardening does not resolve the advisories; no user risk acceptance is recorded. Public backend-image publication is blocked.
 \n
 
 ## Final local-launch verification addendum — 30 December 2026
@@ -135,6 +135,23 @@ Docker data is separate from the native Mac data directory. Live UI tests did no
 - [x] Gitleaks final staged/tracked source scan — zero findings across 100 files; history scan — zero findings across all nine commits.
 - [ ] Live Google Drive UI add/update/rename/delete acceptance — BLOCKED pending a disposable Drive test folder and interactive authorization as needed. Existing no-op/idempotence syncs do not satisfy this acceptance gate.
 - [ ] Backend Docker Trivy — NOT CLEAN: 95 HIGH package records (93 affected, one fix-deferred, one stale/fixed) and one CRITICAL affected record; 42 distinct HIGH CVEs and one distinct CRITICAL CVE. User risk acceptance is pending. Do not publish the backend image.
-- [ ] Fresh clean clone and Docker build from the final completion commit — pending commit/push; do not treat the earlier 5126b592 clone as verification of subsequent uncommitted OCR/frontend changes.
+- [x] Fresh clean clone and Docker build from final pushed commit 9c7e9e7 — install, tests, RAG Q&A, Docker Compose runtime, restart and citations verified; exact results in docs/VERIFICATION_REPORT.md.
 - [ ] PR review/merge, post-merge main regression, tag/release — BLOCKED until mandatory gates pass and residual security risk is accepted/remediated.
 - [ ] Final recording — pending user acceptance and user recording upload. No video was fabricated or recorded by the assistant.
+
+## Final pushed-commit close-out — 31 December 2026
+
+- [x] Exact final commit clean clone at 9c7e9e7: clean state, hash-locked Python installation, npm ci.
+- [x] Backend pytest 70/70; Ruff; compileall; pip check; Bandit zero findings.
+- [x] Frontend TypeScript, ESLint, Vitest 11/11, production build, npm production audit zero.
+- [x] Gitleaks: 0 findings in 100 tracked files and 0 findings in 10-commit history.
+- [x] Sample dataset: 16 discovered / 9 indexed / 4 skipped / 3 isolated per-file errors / 44 chunks.
+- [x] Real Ollama/FAISS Q&A in clean clone: refund cited; Kaveri OCR cited; restricted content abstained.
+- [x] Clean-clone backup and isolated restore: checksums, SQLite integrity/FK, FAISS vector ID parity; restored query passed.
+- [x] Docker backend and frontend images built from exact final clean clone; Compose used new volume names and loopback-only frontend port 5185; backend internal-only and non-root/read-only.
+- [x] Docker RAG tests and Chrome UI tests passed; backend restart retained 44 vectors and Kaveri page citation.
+- [x] Final image Trivy frontend 0; backend still 1 CRITICAL / 95 HIGH package records. Do not publish backend image.
+- [ ] Disposable Google Drive UI change-detection acceptance — BLOCKED pending user-designated test folder and any required OAuth/MFA.
+- [ ] Residual Debian backend image risk — PENDING USER DECISION or supported security remediation. No acceptance is assumed.
+- [ ] PR review/merge, main regression, version tag and GitHub Release — BLOCKED by the release gates above.
+- [ ] Release-submission recording — BLOCKED; local technical preview only. User will provide the actual recording later.

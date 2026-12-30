@@ -428,7 +428,7 @@ The new clean clone at 5126b592 was created under .local-backups/launch-20261230
 - The SQLite and FAISS files were copied to a separate restore directory with SHA-256 manifest. The restored API answered the Kaveri question with the same page-1 citation before and after an explicit stop/restart. The original clone data stayed unchanged.
 - A separate read-only copy of the Docker application volume contained 15 document records, 8 indexed records, 36 chunks and 36 FAISS vectors (dimension 384); vector-ID parity was exact. SQLite quick_check was ok and FK violations were zero.
 
-The above clean-clone run was on commit 5126b592, before the final OCR/frontend modifications described in this addendum. A fresh clean clone at the eventual completion commit must be rechecked before PR merge; the existing clone must not be described as verification of those later edits.
+The earlier 5126b592 clone is historical evidence only. The final pushed commit 9c7e9e7 was independently cloned and revalidated; see “Final pushed-commit verification” below.
 
 ### Real-model acceptance scenarios
 
@@ -476,7 +476,46 @@ This residual CRITICAL/HIGH risk has **not** been accepted by the user. Local ru
 
 - Current existing Compose services remained healthy on the pre-existing image: frontend at 127.0.0.1:5175; backend not host-published.
 - New OCR test backend image built and scanned separately; it was not substituted into the running Compose deployment.
-- A complete fresh-clone Docker Compose build/start/restart using the eventual final source commit has not been verified.
+- A complete fresh-clone Docker Compose build/start/restart was subsequently verified at pushed commit 9c7e9e7; see “Final pushed-commit verification” below.
 - PR #1 remains Draft; no main merge, final tag or GitHub Release was created.
 - Video recording was not created or fabricated. DEMO_GUIDE.md now contains the recording sequence and privacy checklist.
 - A local functional demo can be shown, but final recording readiness as a release submission is BLOCKED pending the Debian image risk decision and disposable Drive UI acceptance. Public/multi-user deployment remains BLOCKED.
+
+## Final pushed-commit verification — Final close-out (late 30 December 2026)
+
+This section is the latest and authoritative close-out record; it supersedes the earlier pending-final-clone and pending-Docker statements above.
+
+### Exact source and repository state
+
+- Final source commit tested: `9c7e9e7c6e78c4d6b0d45e4d96e2d555922cd89b` on `feature/nimbus-fullstack-ui`.
+- The final clean clone was made from the pushed GitHub branch at that exact commit. It is clean, has no OAuth credentials, no copied production data and no unignored runtime artifacts.
+- Final Gitleaks scan on the exact clone: zero findings across 100 tracked files; Git history: zero findings across all 10 commits.
+- No changes to `main`; no merge, tag, GitHub Release or video upload was performed.
+
+### Final clean-clone installation and tests
+
+- New Python 3.12.16 virtual environment; hash-locked bootstrap/development requirements installed; pip check passed.
+- `npm ci`, TypeScript typecheck, ESLint, Vitest **11/11**, Vite production build and npm production audit (**0 vulnerabilities**) passed.
+- Backend pytest **70/70 passed**, five existing SWIG/PyMuPDF deprecation warnings; Ruff, Python compileall and Bandit passed (zero findings). Ruff/Bandit were installed as separate verification tools because they are not included in the committed runtime lock.
+- Fresh sample extraction/indexing: 16 documents discovered; 9 indexed; 4 skipped; 3 isolated expected per-file failures (locked/password-protected PDF, malformed PDF, empty TXT); 44 chunks and FAISS vectors.
+- Exact clone runtime returned the sample 14-day refund policy with `Refund_Policy.pdf` page 1, Kaveri Logistics 45-day payment and 2 percent weekly penalty with scanned `Vendor_Agreement_Scanned.pdf` page 1, and abstained on restricted compensation with zero sources.
+- Browser acceptance on the final clone: dashboard/health, refund citation, Kaveri OCR citation, refresh persistence and 390px mobile layout with no horizontal overflow all passed.
+- Backup/restore: SQLite online backup API plus FAISS snapshot; checksum manifest passed; SQLite quick_check=ok and foreign_key_check empty; 16 documents/44 chunks; FAISS dimension 384/44 vectors and exact SQLite/FAISS ID parity. Restored application returned the same Kaveri answer/citation.
+
+### Final clean-clone Docker Compose
+
+- Both backend and frontend images built from the exact final clean clone and pinned Dockerfiles.
+- Dedicated Compose project `nimbus-rag-final-9c7e9e7`, with three new named volumes, an empty OAuth secret directory and disposable sample-data mount. No original Nimbus named volumes were attached.
+- Backend runs UID 999, read-only root filesystem and dropped capabilities; no host-published backend port. Frontend publishes only `127.0.0.1:5185`.
+- Sample corpus indexing completed in the dedicated data volume; after restarting the backend so its in-memory index reloaded the persisted 44 FAISS vectors, Docker health and RAG answers passed.
+- Docker HTTP/browser checks: frontend 200; health counts 16/9/44; refund answer/citation; scanned Kaveri answer/citation; restricted compensation abstention; refresh and mobile layout passed.
+- A further backend container restart preserved all 44 vectors and the Kaveri answer/citation.
+- The first test sequence started the API before populating the disposable data volume, so the API initially had an empty in-memory index. Restarting only this new isolated backend after indexing reloaded the persisted vector index and resolved the test-order condition; this is why the final Docker acceptance was explicitly repeated post-restart.
+- Exact final Docker image Trivy scan: frontend **0 findings**; backend Debian 13.8: **95 HIGH package records** (93 affected, one fix-deferred, one fixed/stale) and **one CRITICAL affected record**, corresponding to 42 distinct HIGH IDs (40 affected) and one distinct CRITICAL ID. The current backend image remains not cleared for release/publication.
+
+### Remaining release gates
+
+- Live Google Drive UI add/update/rename/delete acceptance: **BLOCKED**; no disposable Drive test folder was designated, and no real source documents were mutated. Existing no-op/idempotence sync observations and mocked UI tests are not a substitute.
+- Backend Debian CRITICAL/HIGH risk: **PENDING USER DECISION** or supported package/base remediation and fresh validation. The user has not accepted the residual risk.
+- PR #1 remains Draft. Do not mark ready or merge, and do not create a version tag or formal GitHub Release.
+- Recording: **NOT READY as a release-submission recording** while those release gates are outstanding. A local technical preview is available at `http://127.0.0.1:5185`; it uses only the disposable sample corpus and has no Google Drive authorization. No video was recorded or fabricated.
