@@ -1,0 +1,85 @@
+from __future__ import annotations
+
+from dataclasses import replace
+
+from fastapi.testclient import TestClient
+
+from api.main import create_app
+from connectors.local_dataset import LocalDatasetConnector
+from models import DriveFile
+from tests.helpers import FakeEmbedder, FakeLLM
+
+
+class OneFileConnector:
+    source_name = "gdrive"
+    def __init__(self):
+        self.file = DriveFile("api-doc", "policy.txt", "text/plain", "1", "a1", "Policies")
+    def list_files(self, root_folder_id=None):
+        return [self.file]
+    def download_file(self, file):
+        return b"The refund policy allows returns within fourteen days of delivery."
+
+
+def test_health_and_ask_endpoints(settings):
+    app = create_app(settings, connector=OneFileConnector(), embedder=FakeEmbedder(), llm=FakeLLM())
+    client = TestClient(app)
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert health.json()["app"] == "Nimbus RAG"
+    sync_report = app.state.sync.sync()
+    assert sync_report["files_added"] == 1
+    response = client.post("/ask", json={"query": "What is the refund policy?"})
+    assert response.status_code == 200
+    body = response.json()
+    assert "Grounded answer" in body["answer"]
+    assert body["sources"][0]["file_name"] == "policy.txt"
+
+
+def test_api_key_protection(settings):
+    secured = replace(settings, app_api_key="test-secret")
+    app = create_app(secured, connector=OneFileConnector(), embedder=FakeEmbedder(), llm=FakeLLM())
+    client = TestClient(app)
+    assert client.post("/ask", json={"query": "refund"}).status_code == 401
+    assert client.post("/ask", headers={"X-API-Key": "test-secret"}, json={"query": "refund"}).status_code == 200
+
+
+def test_restricted_documents_require_separate_key(settings):
+    secure_settings = replace(settings, index_restricted=True, restricted_access_api_key="restricted-secret")
+    app = create_app(secure_settings, connector=OneFileConnector(), embedder=FakeEmbedder(), llm=FakeLLM())
+    client = TestClient(app)
+    denied = client.post("/ask", json={"query": "salary", "include_restricted": True})
+    assert denied.status_code == 403
+    allowed = client.post("/ask", headers={"X-Restricted-Access-Key": "restricted-secret"},
+                          json={"query": "salary", "include_restricted": True})
+    assert allowed.status_code == 200
+
+
+def test_sync_drive_requires_root_folder_configuration(settings):
+    no_root = replace(settings, drive_root_folder_id=None)
+    app = create_app(no_root, connector=OneFileConnector(), embedder=FakeEmbedder(), llm=FakeLLM())
+    client = TestClient(app)
+    response = client.post("/sync-drive")
+    assert response.status_code == 400
+
+
+def test_post_sync_drive_with_mocked_google_connector(settings):
+    from connectors.google_drive import GoogleDriveConnector
+
+    class MockGoogleDriveConnector(GoogleDriveConnector):
+        source_name = "gdrive"
+        def __init__(self):
+            self.settings = settings
+        def list_files(self, root_folder_id):
+            return [DriveFile("mock-drive-id", "policy.txt", "text/plain", "1", "etag-1", "Policies")]
+        def download_file(self, file):
+            return b"The current refund policy allows returns within 10 days."
+
+    app = create_app(settings, connector=MockGoogleDriveConnector(), embedder=FakeEmbedder(), llm=FakeLLM())
+    client = TestClient(app)
+    response = client.post("/sync-drive")
+    assert response.status_code == 200
+    report = response.json()
+    assert report["files_added"] == 1
+    assert report["files_discovered"] == 1
+    assert report["chunks_created"] >= 1
+    assert report["source"] == "gdrive"

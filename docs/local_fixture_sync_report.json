@@ -1,0 +1,252 @@
+{
+  "sync_id": "e919d34265e5448980205ccd894028a2",
+  "source": "local_sample_data",
+  "files_discovered": 16,
+  "files_added": 9,
+  "files_updated": 0,
+  "files_renamed": 0,
+  "files_deleted": 0,
+  "files_promoted": 0,
+  "files_skipped": 4,
+  "processing_failures": 3,
+  "chunks_created": 58,
+  "details": [
+    {
+      "file": "Copy of security steps FINAL(2).txt",
+      "action": "excluded_archive"
+    },
+    {
+      "file": "Refund_Policy_2024.pdf",
+      "action": "excluded_archive"
+    },
+    {
+      "file": "Board_Minutes_Locked.pdf",
+      "action": "failed",
+      "error": "PasswordProtectedPDFError: PDF is password-protected; no password was supplied."
+    },
+    {
+      "file": "Cafeteria_Notice_latin1.txt",
+      "action": "added",
+      "chunks": 1,
+      "method": "text:cp1252"
+    },
+    {
+      "file": "Corrupt_Report.pdf",
+      "action": "failed",
+      "error": "DocumentProcessingError: PDF could not be opened: Failed to open stream"
+    },
+    {
+      "file": "Empty_Notes.txt",
+      "action": "failed",
+      "error": "ValueError: No text extracted; document is empty or image-only and OCR produced no text."
+    },
+    {
+      "file": "Office_Photo.png",
+      "action": "skipped_unsupported",
+      "reason": "Unsupported document type: mime_type='image/png', filename='Office_Photo.png'"
+    },
+    {
+      "file": "Supplier_Email.txt",
+      "action": "added",
+      "chunks": 1,
+      "method": "text:utf-8-sig"
+    },
+    {
+      "file": "Vendor_Agreement_Scanned.pdf",
+      "action": "added",
+      "chunks": 1,
+      "method": "pymupdf+ tesseract-ocr"
+    },
+    {
+      "file": "Employee_Handbook.pdf",
+      "action": "added",
+      "chunks": 41,
+      "method": "pymupdf"
+    },
+    {
+      "file": "Leave_Policy.docx",
+      "action": "added",
+      "chunks": 4,
+      "method": "python-docx"
+    },
+    {
+      "file": "Compliance_Policy.docx",
+      "action": "added",
+      "chunks": 5,
+      "method": "python-docx"
+    },
+    {
+      "file": "Refund_Policy.pdf",
+      "action": "added",
+      "chunks": 1,
+      "method": "pymupdf"
+    },
+    {
+      "file": "Travel_Expense_Policy.pdf",
+      "action": "added",
+      "chunks": 3,
+      "method": "pymupdf"
+    },
+    {
+      "file": "Leadership_Compensation.txt",
+      "action": "excluded_restricted"
+    },
+    {
+      "file": "IT_Security_SOP.txt",
+      "action": "added",
+      "chunks": 1,
+      "method": "text:utf-8-sig"
+    }
+  ],
+  "documents": [
+    {
+      "doc_id": "50c7513c3f35d6d6c9b8b433fc5e86df",
+      "file_name": "Copy of security steps FINAL(2).txt",
+      "folder_path": "Archive",
+      "status": "archived",
+      "extraction_method": null,
+      "page_count": null,
+      "last_error": null
+    },
+    {
+      "doc_id": "7b05e996de5c68e282db876b0dd95575",
+      "file_name": "Refund_Policy_2024.pdf",
+      "folder_path": "Archive",
+      "status": "archived",
+      "extraction_method": null,
+      "page_count": null,
+      "last_error": null
+    },
+    {
+      "doc_id": "7efb2f395753b122886de05307f8f492",
+      "file_name": "Board_Minutes_Locked.pdf",
+      "folder_path": "Edge_Cases",
+      "status": "error",
+      "extraction_method": null,
+      "page_count": null,
+      "last_error": "PasswordProtectedPDFError: PDF is password-protected; no password was supplied."
+    },
+    {
+      "doc_id": "1e98c8197a28e9a71719653709fd58d3",
+      "file_name": "Cafeteria_Notice_latin1.txt",
+      "folder_path": "Edge_Cases",
+      "status": "indexed",
+      "extraction_method": "text:cp1252",
+      "page_count": null,
+      "last_error": null
+    },
+    {
+      "doc_id": "8eff11a6baafd26f779a83577e4a5fa7",
+      "file_name": "Corrupt_Report.pdf",
+      "folder_path": "Edge_Cases",
+      "status": "error",
+      "extraction_method": null,
+      "page_count": null,
+      "last_error": "DocumentProcessingError: PDF could not be opened: Failed to open stream"
+    },
+    {
+      "doc_id": "191bebe21fcc5b59dd1ea179dc4f9f77",
+      "file_name": "Empty_Notes.txt",
+      "folder_path": "Edge_Cases",
+      "status": "error",
+      "extraction_method": null,
+      "page_count": null,
+      "last_error": "ValueError: No text extracted; document is empty or image-only and OCR produced no text."
+    },
+    {
+      "doc_id": "0350bc50565a97c9c89204e6179cfc9d",
+      "file_name": "Office_Photo.png",
+      "folder_path": "Edge_Cases",
+      "status": "skipped_unsupported",
+      "extraction_method": null,
+      "page_count": null,
+      "last_error": "Unsupported document type: mime_type='image/png', filename='Office_Photo.png'"
+    },
+    {
+      "doc_id": "44f9feb9421f2072143870fac3b43d74",
+      "file_name": "Supplier_Email.txt",
+      "folder_path": "Edge_Cases",
+      "status": "indexed",
+      "extraction_method": "text:utf-8-sig",
+      "page_count": null,
+      "last_error": null
+    },
+    {
+      "doc_id": "80ce0784fb49931c1a7210b56410037c",
+      "file_name": "Vendor_Agreement_Scanned.pdf",
+      "folder_path": "Edge_Cases",
+      "status": "indexed",
+      "extraction_method": "pymupdf+ tesseract-ocr",
+      "page_count": 1,
+      "last_error": null
+    },
+    {
+      "doc_id": "bd25fb0acaf20bdbb835b5315448528c",
+      "file_name": "Employee_Handbook.pdf",
+      "folder_path": "HR",
+      "status": "indexed",
+      "extraction_method": "pymupdf",
+      "page_count": 7,
+      "last_error": null
+    },
+    {
+      "doc_id": "31c496119e13c60f4db0083d1b2375ce",
+      "file_name": "Leave_Policy.docx",
+      "folder_path": "HR",
+      "status": "indexed",
+      "extraction_method": "python-docx",
+      "page_count": null,
+      "last_error": null
+    },
+    {
+      "doc_id": "d367b7ded158f6a98a15f2cb2b40d143",
+      "file_name": "Compliance_Policy.docx",
+      "folder_path": "Policies",
+      "status": "indexed",
+      "extraction_method": "python-docx",
+      "page_count": null,
+      "last_error": null
+    },
+    {
+      "doc_id": "7b7948d412d3dfbec498ae4fdaf8f2ee",
+      "file_name": "Refund_Policy.pdf",
+      "folder_path": "Policies",
+      "status": "indexed",
+      "extraction_method": "pymupdf",
+      "page_count": 1,
+      "last_error": null
+    },
+    {
+      "doc_id": "4b1c4f547b793d1f84e340bd24df1dad",
+      "file_name": "Travel_Expense_Policy.pdf",
+      "folder_path": "Policies",
+      "status": "indexed",
+      "extraction_method": "pymupdf",
+      "page_count": 2,
+      "last_error": null
+    },
+    {
+      "doc_id": "6186363fb17def83517efca0554fd5b5",
+      "file_name": "Leadership_Compensation.txt",
+      "folder_path": "Restricted",
+      "status": "restricted_excluded",
+      "extraction_method": null,
+      "page_count": null,
+      "last_error": null
+    },
+    {
+      "doc_id": "735c1677df81ce563ad63e5e299c76ea",
+      "file_name": "IT_Security_SOP.txt",
+      "folder_path": "SOPs",
+      "status": "indexed",
+      "extraction_method": "text:utf-8-sig",
+      "page_count": null,
+      "last_error": null
+    }
+  ],
+  "runtime": {
+    "vector_backend": "numpy",
+    "embedding_provider": "FakeEmbedder (test only)",
+    "ocr_engine": "Tesseract if called from PyMuPDF; OCR enabled"
+  }
+}
