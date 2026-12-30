@@ -70,7 +70,7 @@ Status meanings:
 - [x] No obvious API-key/private-key patterns found in source/document files.
 - [x] API remains bound to loopback; no public deployment.
 - [x] README, architecture, traceability, sample questions and verification report are present; the five submission-facing documents are reconciled in the final documentation commit.
-- [x] Automated test suite — **59 passed, 0 failed; 5 FAISS/SWIG deprecation warnings** (latest target-Mac run, 30 December 2026).
+- [x] Automated test suite — **61 passed, 0 failed; 5 FAISS/SWIG deprecation warnings** (latest target-Mac run, 30 December 2026).
 - [x] `pip check` — no broken requirements.
 - [x] Python `compileall` — passed.
 - [x] GitHub repository and `main` branch — `https://github.com/R-Deekshith/nimbus-rag`; final commit and remote file tree verified. Repository visibility/settings were not changed.
@@ -88,10 +88,10 @@ The assignment source is the Slack PDF `AI_Platform_Engineer_RAG_Assignment (1).
 - [x] API integration — /health, /ask, /sync-drive, /documents, /sync-history; server-side API-key injection is not exposed to browser code.
 - [x] Frontend typecheck, lint, component tests and production build — passed.
 - [x] Playwright — default run 5 passed / 5 live tests skipped by opt-in; explicit live Docker UI run 5/5 passed.
-- [x] Current backend suite after OCR dependency-removal and Docker setup tests — 59 passed, 0 failed.
+- [x] Current backend suite after OCR dependency-removal and Docker setup tests — 61 passed, 0 failed.
 - [x] Current live RAG audit — 13/13 scenarios passed against copied SQLite/FAISS data and real MiniLM/Ollama.
 - [x] SQLite integrity, foreign keys and exact FAISS/SQLite vector-ID parity — passed.
-- [x] Gitleaks — current source scan 91 files / 0 findings; full seven-commit history scan / 0 findings after two reviewed YOUR_APP_API_KEY placeholder false-positive fingerprints were allowlisted.
+- [x] Gitleaks — current source scan 92 files / 0 findings; full nine-commit history scan / 0 findings after two reviewed YOUR_APP_API_KEY placeholder false-positive fingerprints were allowlisted.
 - [x] Live Google Drive UI synchronization — two actual UI sync runs returned HTTP 200; each discovered 15 files, skipped 4, isolated 3 known processing failures; the second run was idempotent (all mutation counts zero).
 - [x] Existing GitHub development branch and draft PR #1 verified; latest completion changes are local until their final tested commit is pushed. Main remains unchanged.
 - [x] Python dependency vulnerability scan — all three complete pinned/hash-locked requirement files (development, production and pip bootstrap) reported no known vulnerabilities using OSV after Pillow/pytesseract removal; see SECURITY_AUDIT.md.
@@ -103,7 +103,7 @@ The assignment source is the Slack PDF `AI_Platform_Engineer_RAG_Assignment (1).
 
 This addendum supersedes earlier test counts and “not run” notes above where they conflict.
 
-- [x] Backend pytest: 59 passed, 0 failed; five FAISS/SWIG deprecation warnings.
+- [x] Backend pytest: 61 passed, 0 failed; five FAISS/SWIG deprecation warnings.
 - [x] Ruff, Python compileall, Bandit and pip check passed.
 - [x] Frontend TypeScript, ESLint, Vitest 5/5 and production Vite build passed; npm production audit 0 vulnerabilities.
 - [x] Default Playwright: 5 passed, 5 skipped (live tests require explicit opt-in); explicit live Docker UI Playwright: 5 passed (dashboard, real Ollama citation, real Drive sync twice, 13-case chat matrix, Ollama-unavailable state).
@@ -114,7 +114,7 @@ This addendum supersedes earlier test counts and “not run” notes above where
 - [x] Docker persistence: backend restart restored healthy status and retained 15 documents, 8 indexed documents, 36 chunks and 36 FAISS vectors.
 - [x] Backup / restore: pre-sync SQLite/FAISS archive extracted to a separate test volume; SQLite quick check ok, zero FK violations, 15 documents, 36 chunks, FAISS IndexIDMap2 dimension 384 / 36 vectors, exact vector-ID parity.
 - [x] Post-sync Docker integrity: SQLite quick_check ok, zero FK violations, 15 documents, 36 chunks; FAISS 36 vectors and exact ID parity. FAISS SHA-256 unchanged pre/post sync; SQLite hash changed because sync-history rows were recorded.
-- [x] Security scans: source Gitleaks 91 files / zero findings; full seven-commit history scan / zero findings after reviewed placeholder false-positive allowlist; pip-audit OSV on development and production complete hash locks / no known vulnerabilities; npm production audit / zero vulnerabilities.
+- [x] Security scans: source Gitleaks 92 files / zero findings; full nine-commit history scan / zero findings after reviewed placeholder false-positive allowlist; pip-audit OSV on development and production complete hash locks / no known vulnerabilities; npm production audit / zero vulnerabilities.
 - [ ] Fresh independent GitHub clone installation and clean-environment end-to-end verification — pending final tested branch push.
 - [ ] Reviewed PR merge, version tag and GitHub Release — pending clean-clone and final release gates.
 - [ ] Physical demo recording — pending user recording; script and privacy checklist are prepared in DEMO_GUIDE.md.

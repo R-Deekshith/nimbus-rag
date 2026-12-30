@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / "sample_data" / "nimbus_sample_data.zip"
-DESTINATION = ROOT / "sample_data" / "nimbus_sample_data"
+DESTINATION = ROOT / "sample_data"
 
 
 def main() -> None:

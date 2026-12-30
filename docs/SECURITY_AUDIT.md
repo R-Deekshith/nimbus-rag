@@ -85,8 +85,8 @@ These are reachability mitigations for this exact local product configuration, n
 
 ## Code and repository scanning
 
-- Current source/configuration/documentation Gitleaks scan: 91 files, zero findings.
-- Full Git history Gitleaks scan: seven commits, zero findings after review of two historical false-positive fingerprints. Both matches were literal YOUR_APP_API_KEY placeholders in README curl examples, not usable credentials; the exact fingerprints are in .gitleaksignore.
+- Current source/configuration/documentation Gitleaks scan: 92 files, zero findings.
+- Full Git history Gitleaks scan: nine commits, zero findings after review of two historical false-positive fingerprints. Both matches were literal YOUR_APP_API_KEY placeholders in README curl examples, not usable credentials; the exact fingerprints are in .gitleaksignore.
 - Bandit recursive Python scan: zero findings.
 - Frontend browser bundle: no API key, OAuth token, client secret or restricted-access key is exposed. Development key injection is server-side through the Vite proxy; Docker key injection is server-side through Nginx.
 - Git ignores .env, .env.docker, .secrets contents, runtime data, local backups, virtual environments, model caches, Playwright artifacts and demo video formats.

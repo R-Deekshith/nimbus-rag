@@ -252,7 +252,7 @@ This section is the current source of truth for the final local single-operator 
 
 ### Final backend/frontend verification
 
-- Backend pytest: 59 passed, 0 failed; five FAISS/SWIG deprecation warnings.
+- Backend pytest: 61 passed, 0 failed; five FAISS/SWIG deprecation warnings.
 - pip check: no broken requirements.
 - Ruff: all checks passed.
 - Python compileall: passed.
@@ -308,8 +308,8 @@ After live sync and restart, the active Docker volume still had 15 documents, 36
 
 ### Secret scanning and dependency security
 
-- Current source/config/docs scan: 91 files, zero Gitleaks findings.
-- Full Git history scan: seven commits, zero findings after review of two historical false positives. Both matches were literal YOUR_APP_API_KEY placeholders in README curl examples, not usable credentials; exact fingerprints are in .gitleaksignore.
+- Current source/config/docs scan: 92 files, zero Gitleaks findings.
+- Full Git history scan: nine commits, zero findings after review of two historical false positives. Both matches were literal YOUR_APP_API_KEY placeholders in README curl examples, not usable credentials; exact fingerprints are in .gitleaksignore.
 - Python development lock OSV audit: no known vulnerabilities.
 - Python production lock OSV audit: no known vulnerabilities.
 - npm production audit: zero vulnerabilities.
@@ -339,3 +339,12 @@ The final Compose backend configuration was applied after the prior live tests:
 - The remaining OS-package findings are not marked as fixed. Debian's tracker labels several Trixie issues no-DSA/minor; code-path analysis, lack of relevant user input surfaces, non-root execution, zero capabilities, read-only root and loopback-only publication justify a time-limited local-only exception. This does not make the backend image scan clean. Public backend image publication and multi-user hosting remain blocked. See SECURITY_AUDIT.md for the risk register and source references.
 
 The current local release decision is PASS WITH DOCUMENTED, TIME-LIMITED OS-PACKAGE EXCEPTION for the single-operator launch only. It is not a public service security clearance.
+
+
+### Independent clean-clone verification — 30 December 2026
+
+- The published development branch was cloned into a separate folder at commit 693dbdc3e04f3ef80cc86dca7fb3143bef7ebfe3. The clone contained no .env, OAuth credentials, SQLite or FAISS runtime files.
+- A fresh Python 3.12 virtual environment was created. requirements-bootstrap-lock.txt installed pip 26.3.1 using hashes; requirements-lock.txt installed all pinned Python dependencies using hashes, including the macOS ARM64 PyTorch wheel. pip check found no broken requirements.
+- In that clean clone, the backend suite passed 59/59 before the subsequent sample-extraction correction; the final corrected revision will be pulled and rerun after its push.
+- npm ci installed 230 packages; TypeScript, ESLint, Vitest 5/5, production Vite build and npm audit (0 vulnerabilities) all passed.
+- During the clean-clone workflow review, the sample extraction destination bug was identified and corrected: the script now extracts the ZIP top-level nimbus_sample_data wrapper directly under sample_data, matching the indexing script default path. A path-traversal regression test was added. The final branch clone is being updated to this correction before the clean sample-indexing test is marked passed.
