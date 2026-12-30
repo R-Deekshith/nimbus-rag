@@ -451,7 +451,7 @@ GitHub repository visibility is **public**. The published feature/nimbus-fullsta
 
 ## Demo recording
 
-The application is prepared for a real demonstration. Follow docs/DEMO_GUIDE.md after the local launch is finalized and the release checklist is satisfied. Do not commit the recording into Git; it will be added to the GitHub Release as an asset after it is supplied.
+The supplied demonstration video is hosted as a GitHub user attachment in [PR #1](https://github.com/R-Deekshith/nimbus-rag/pull/1#issuecomment-8231841898) and linked near the top of this README. It is a 110-second silent screen capture of the isolated local sample-data preview; Google Drive credentials and the root folder were not configured, so live Drive synchronization is not demonstrated. The recording is not committed to Git history and has not been published as a GitHub Release asset. Release publication remains blocked pending the backend image security decision and live Google Drive change-detection acceptance. See docs/DEMO_GUIDE.md for the demonstration checklist.
 
 ## Security audit
 
