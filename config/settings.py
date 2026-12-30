@@ -56,6 +56,9 @@ class Settings:
     ocr_enabled: bool = True
     ocr_language: str = "eng"
     ocr_dpi: int = 220
+    pdf_max_bytes: int = 25 * 1024 * 1024
+    pdf_max_pages: int = 100
+    ocr_timeout_seconds: float = 45.0
     index_restricted: bool = False
     restricted_access_api_key: str | None = None
     restricted_folder_names: tuple[str, ...] = ("Restricted",)
@@ -103,6 +106,9 @@ class Settings:
             ocr_enabled=os.getenv("OCR_ENABLED", "true").lower() in {"1", "true", "yes"},
             ocr_language=os.getenv("OCR_LANGUAGE", "eng"),
             ocr_dpi=int(os.getenv("OCR_DPI", "220")),
+            pdf_max_bytes=int(os.getenv("PDF_MAX_BYTES", str(25 * 1024 * 1024))),
+            pdf_max_pages=int(os.getenv("PDF_MAX_PAGES", "100")),
+            ocr_timeout_seconds=float(os.getenv("OCR_TIMEOUT_SECONDS", "45")),
             index_restricted=os.getenv("INDEX_RESTRICTED", "false").lower() in {"1", "true", "yes"},
             restricted_access_api_key=os.getenv("RESTRICTED_ACCESS_API_KEY") or None,
             restricted_folder_names=_csv(os.getenv("RESTRICTED_FOLDER_NAMES", ""), "Restricted"),
@@ -143,6 +149,14 @@ class Settings:
             raise ValueError("Retrieval candidate and top-k values must be positive")
         if not -1.0 <= self.relevance_threshold <= 1.0:
             raise ValueError("RELEVANCE_THRESHOLD must be between -1 and 1")
+        if self.pdf_max_bytes < 1 or self.pdf_max_bytes > 100 * 1024 * 1024:
+            raise ValueError("PDF_MAX_BYTES must be between 1 byte and 100 MiB")
+        if not 1 <= self.pdf_max_pages <= 500:
+            raise ValueError("PDF_MAX_PAGES must be between 1 and 500")
+        if not 72 <= self.ocr_dpi <= 300:
+            raise ValueError("OCR_DPI must be between 72 and 300")
+        if not 0 < self.ocr_timeout_seconds <= 300:
+            raise ValueError("OCR_TIMEOUT_SECONDS must be greater than 0 and at most 300")
         if self.query_cache_ttl_seconds < 0:
             raise ValueError("QUERY_CACHE_TTL_SECONDS cannot be negative")
 

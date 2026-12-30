@@ -117,3 +117,81 @@ def test_employee_handbook_contains_learning_budget_with_page_metadata():
     chunks = TextChunker(1200, 180).split(extracted)
     budget_chunks = [chunk for chunk in chunks if "INR 25,000" in chunk.text]
     assert budget_chunks and budget_chunks[0].page_number == 6
+
+
+def _sample_scanned_pdf() -> bytes:
+    with zipfile.ZipFile(ARCHIVE) as archive:
+        name = next(n for n in archive.namelist() if n.endswith("Vendor_Agreement_Scanned.pdf"))
+        return archive.read(name)
+
+
+def test_pdf_size_limit_rejects_oversized_content():
+    with pytest.raises(DocumentProcessingError, match="size limit"):
+        DocumentProcessor(ocr_enabled=False, pdf_max_bytes=10).extract(
+            b"x" * 11, "application/pdf", "oversized.pdf"
+        )
+
+
+def test_pdf_page_limit_rejects_excess_pages():
+    document = fitz.open()
+    document.new_page()
+    document.new_page()
+    content = document.tobytes()
+    document.close()
+    with pytest.raises(DocumentProcessingError, match="page limit"):
+        DocumentProcessor(ocr_enabled=False, pdf_max_pages=1).extract(
+            content, "application/pdf", "too-many-pages.pdf"
+        )
+
+
+def test_ocr_reports_missing_tesseract_binary(monkeypatch):
+    from processing import pdf_processor
+
+    monkeypatch.setattr(pdf_processor.shutil, "which", lambda _name: None)
+    with pytest.raises(DocumentProcessingError, match="executable was not found"):
+        DocumentProcessor(ocr_enabled=True).extract(
+            _sample_scanned_pdf(), "application/pdf", "scanned.pdf"
+        )
+
+
+def test_ocr_reports_missing_language_data(monkeypatch, tmp_path):
+    from processing.pdf_processor import PDFProcessor
+
+    monkeypatch.setattr(PDFProcessor, "_find_tessdata", staticmethod(lambda: tmp_path))
+    with pytest.raises(DocumentProcessingError, match="language data is missing"):
+        DocumentProcessor(ocr_enabled=True).extract(
+            _sample_scanned_pdf(), "application/pdf", "scanned.pdf"
+        )
+
+
+def test_ocr_worker_enforces_wall_clock_timeout():
+    from processing.pdf_processor import PDFProcessor
+
+    processor = PDFProcessor(ocr_enabled=True, ocr_timeout_seconds=0.001)
+    with pytest.raises(DocumentProcessingError, match="exceeded the configured"):
+        processor.extract(_sample_scanned_pdf())
+
+
+def test_ocr_temporary_directory_is_removed_after_timeout(monkeypatch, tmp_path):
+    import tempfile
+
+    from processing.pdf_processor import PDFProcessor
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    processor = PDFProcessor(ocr_enabled=True, ocr_timeout_seconds=0.001)
+    with pytest.raises(DocumentProcessingError, match="exceeded the configured"):
+        processor.extract(_sample_scanned_pdf())
+    assert list(tmp_path.glob("nimbus-ocr-*")) == []
+
+
+def test_settings_validate_pdf_and_ocr_resource_limits():
+    from dataclasses import replace
+
+    from config.settings import Settings
+
+    with pytest.raises(ValueError, match="PDF_MAX_BYTES"):
+        replace(Settings(), pdf_max_bytes=101 * 1024 * 1024).validate()
+    with pytest.raises(ValueError, match="PDF_MAX_PAGES"):
+        replace(Settings(), pdf_max_pages=501).validate()
+    with pytest.raises(ValueError, match="OCR_TIMEOUT_SECONDS"):
+        replace(Settings(), ocr_timeout_seconds=301).validate()

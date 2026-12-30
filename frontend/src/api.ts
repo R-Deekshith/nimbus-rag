@@ -42,6 +42,16 @@ export async function askQuestion(query:string):Promise<AskResponse>{
 }
 export async function syncDrive():Promise<SyncResult>{
   const data:unknown=await request("/sync-drive",{method:"POST",body:"{}"},180000);
-  if(!isRecord(data)||typeof data.sync_id!=="string"||typeof data.files_discovered!=="number")throw new Error("Sync response does not match the Nimbus API contract.");
+  const numericFields=[
+    "files_discovered","files_added","files_updated","files_renamed","files_deleted",
+    "files_promoted","files_skipped","processing_failures","chunks_created"
+  ] as const;
+  if(!isRecord(data)||typeof data.sync_id!=="string"||!data.sync_id.trim()||
+    typeof data.source!=="string"||!data.source.trim()||
+    numericFields.some((field)=>typeof data[field]!=="number"||
+      !Number.isFinite(data[field])||(data[field] as number)<0)||
+    !Array.isArray(data.details)){
+    throw new Error("Sync response does not match the Nimbus API contract.");
+  }
   return data as unknown as SyncResult;
 }

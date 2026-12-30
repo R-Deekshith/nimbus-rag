@@ -10,7 +10,7 @@ The React web application is deliberately chat-first: ask a question on the main
 
 The Google Drive connector is a real Google Drive API client. The repository also includes a separate local sample-data connector for offline parser and pipeline tests. **The local connector is not a mock of the Google Drive API and is never used by `POST /sync-drive`.**
 
-> **Latest verified local-launch results (30 December 2026):** Backend 61/61; frontend 5/5; TypeScript, ESLint and production build passed; npm production audit 0 vulnerabilities; all three hash-locked Python dependency files (development, production and pip bootstrap) returned no known vulnerabilities from OSV after Pillow/pytesseract removal. Default Playwright: 5 passed / 5 live tests skipped by opt-in; explicit live Docker UI Playwright: 5/5 passed, including real Ollama citation, two read-only Google Drive syncs and all 13 assignment scenarios. Docker images built on Apple Silicon, containers healthy on loopback, read-only rootfs/capability restrictions, restart persistence and backup/restore passed. Python/npm dependency audits are clean; Trivy still reports 40 HIGH and 1 CRITICAL affected Debian OS-package CVEs in the backend image, accepted only for this restricted local launch and documented in docs/SECURITY_AUDIT.md. Public backend image publication is blocked. A clean branch clone completed: Python lock installation and backend/frontend suites pass; the corrected sample-data workflow is being verified separately. Main-branch release checks remain pending.
+> **Latest engineering verification (30 December 2026):** Backend pytest **70/70**; frontend Vitest **11/11**; TypeScript, ESLint, Ruff, Python compileall, pip check and Bandit passed; Vite production build passed; npm production audit 0 vulnerabilities; pip-audit found no known vulnerabilities in development, production or bootstrap locks. Primary-worktree Playwright: **6/6 deterministic UI tests passed** (live Drive mutation suite not run). Real MiniLM/FAISS/Ollama scenarios: **13/13 passed** on an isolated copy of Docker data. The independent clone at 5126b592 installed from hash locks, indexed the sample dataset (9 indexed, 44 chunks), answered refund and scanned Kaveri questions with page citations, abstained on restricted content, and restored/restarted SQLite + FAISS with exact vector-ID parity. Docker OCR test image built and 6/6 OCR smoke checks passed. **Release is blocked:** Trivy reports one CRITICAL and 95 HIGH package records (42 distinct HIGH CVEs; 40 distinct HIGH currently affected) in the Debian 13 backend image; user risk acceptance is pending. The frontend image has zero findings. Live Drive add/update/rename/delete UI acceptance is not verified because no disposable Drive test folder was designated. PR #1 remains Draft; main has not been merged and no release/tag has been created.
 
 ## 1. Features
 
@@ -36,7 +36,7 @@ The Google Drive connector is a real Google Drive API client. The repository als
 
 ## 2. Architecture
 
-See [Architecture](docs/ARCHITECTURE.md) for a detailed diagram and data flow.
+See [Architecture](docs/ARCHITECTURE.md) for a detailed diagram and data flow. See the [clean-install guide](docs/CLEAN_INSTALL.md), [backup/restore guide](docs/BACKUP_RESTORE.md), [Google Drive setup and safe test guide](docs/GOOGLE_DRIVE_SETUP.md), and [OCR requirements](docs/OCR.md).
 
 ```mermaid
 flowchart TD
@@ -193,6 +193,9 @@ Open the web application at `http://127.0.0.1:5173`. API documentation is at `ht
 | `RETRIEVAL_TOP_K` | `6` | Default focused-query chunk cap; broad summaries may expand to at most 12 chunks in an explicitly named indexed document |
 | `RELEVANCE_THRESHOLD` | `0.25` | Minimum cosine similarity accepted by retrieval |
 | `OCR_ENABLED` / `OCR_DPI` | `true` / `220` | Scanned-PDF OCR controls |
+| `PDF_MAX_BYTES` | `26214400` (25 MiB) | Maximum accepted PDF bytes |
+| `PDF_MAX_PAGES` | `100` | Maximum pages in one PDF |
+| `OCR_TIMEOUT_SECONDS` | `45` | Wall-clock limit for OCR worker (max 300 seconds) |
 | `INDEX_RESTRICTED` | `false` | Restricted-folder indexing opt-in; also requires a separate secret |
 | `RESTRICTED_ACCESS_API_KEY` | blank | Separate key required for restricted retrieval |
 | `QUERY_CACHE_TTL_SECONDS` | `60` | In-memory answer cache duration |
@@ -431,7 +434,7 @@ Known limitations:
 - The sync implementation performs recursive folder listings on each full sync and compares metadata/content fingerprints. It does not yet use the Google Drive Changes API token feed.
 - OCR is for PDF pages. Arbitrary images such as `Office_Photo.png` are deliberately skipped.
 - Docker Compose support for a local single-operator run is documented in [Docker deployment](docs/DOCKER.md). It stores its SQLite/FAISS data in a separate named Docker volume and proxies the backend API key server-side. Cloud deployment is not included; review [deployment readiness](docs/DEPLOYMENT.md) before exposing the application outside localhost.
-- **Pillow advisory remediation (30 December 2026):** Nimbus no longer depends on Pillow or pytesseract. PDF OCR uses PyMuPDF built-in Page.get_textpage_ocr with system Tesseract and language data. Regression tests prevent reintroducing the vulnerable packages or subprocess OCR bridge. The scanned vendor agreement passed on macOS and Docker. Both hash-locked Python requirement sets returned no known vulnerabilities from OSV. The separate backend Docker OS-package scan still has an accepted local-only exception; see docs/SECURITY_AUDIT.md.
+- **Pillow advisory remediation (30 December 2026):** Nimbus no longer depends on Pillow or pytesseract. PDF OCR uses PyMuPDF built-in Page.get_textpage_ocr with system Tesseract and language data. Regression tests prevent reintroducing the vulnerable packages or subprocess OCR bridge. The scanned vendor agreement passed on macOS and Docker. Both hash-locked Python requirement sets returned no known vulnerabilities from OSV. The backend Docker OS-package scan still has residual CRITICAL/HIGH findings; the user has not accepted the risk. See docs/SECURITY_AUDIT.md.
 
 ## 13. Submission notes
 

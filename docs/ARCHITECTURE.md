@@ -45,7 +45,7 @@ flowchart TD
 
 ### Processing
 
-`DocumentProcessor` routes supported MIME types/extensions to PDF, native Google Docs, TXT/Markdown/CSV or DOCX extraction. The text processor tries UTF-8 BOM, UTF-8, cp1252 and Latin-1 decoding and performs conservative NFC/whitespace normalization. PDF extraction retains one `ExtractedPage` per source page. OCR is attempted on pages with no useful native text layer.
+`DocumentProcessor` routes supported MIME types/extensions to PDF, native Google Docs, TXT/Markdown/CSV or DOCX extraction. The text processor tries UTF-8 BOM, UTF-8, cp1252 and Latin-1 decoding and performs conservative NFC/whitespace normalization. PDF input is capped at 25 MiB and 100 pages by default (configurable). PDF extraction retains one `ExtractedPage` per source page. OCR is attempted on pages with no useful native text layer. PyMuPDF invokes system Tesseract inside a bounded worker process group with a default 45-second deadline, 72–300 DPI validation, preflight checks for the Tesseract executable and requested language data, and automatic temporary-directory cleanup.
 
 `TextChunker` splits on paragraph boundaries up to a configurable character limit, carries overlap, and preserves page/heading labels. A chunk stores its `chunk_index`, `page_number`, `section_title` and extensible metadata.
 

@@ -61,9 +61,9 @@ The app still requires the system Tesseract installation and language data confi
 
 The Docker Compose build, health checks, local Ollama answer/citation, scanned-PDF OCR, read-only Google Drive sync through the UI, all 13 real-model evaluation cases, restart persistence and backup restore have been exercised on the target Apple Silicon Mac. Latest exact counts and integrity evidence are in VERIFICATION_REPORT.md.
 
-## Container OS-package security exception
+## Container OS-package security risk
 
-The backend Docker image is based on Debian 13 Trixie and remains non-clean in Trivy: 40 distinct HIGH and one CRITICAL OS-package CVE are marked affected (95 HIGH package records plus one CRITICAL package record). The frontend Alpine image had zero findings. The local-only exception and code-path analysis are documented in SECURITY_AUDIT.md. The backend runs UID 999 with all capabilities dropped, no-new-privileges, a read-only root filesystem and only the intended persistent volumes writable; the only host-published entry is Nginx on 127.0.0.1. This exception is not permission to expose the service on a LAN/internet or publish the backend image. Recheck on the next Trixie/Tesseract security update and before each release.
+The backend Docker image is based on Debian 13 Trixie and remains non-clean in Trivy: 40 distinct HIGH and one CRITICAL OS-package CVE are marked affected (95 HIGH package records plus one CRITICAL package record). The frontend Alpine image had zero findings. The runtime controls and package applicability are documented in SECURITY_AUDIT.md, but the user has not accepted the residual security risk. The backend runs UID 999 with all capabilities dropped, no-new-privileges, a read-only root filesystem and only the intended persistent volumes writable; the only host-published entry is Nginx on 127.0.0.1. Do not treat these mitigations as resolution or approval to publish the backend image. Release is blocked pending explicit user acceptance or patched package verification.
 
 ## Deployment intentionally not performed
 

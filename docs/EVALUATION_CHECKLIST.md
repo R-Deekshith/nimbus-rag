@@ -114,9 +114,27 @@ This addendum supersedes earlier test counts and “not run” notes above where
 - [x] Docker persistence: backend restart restored healthy status and retained 15 documents, 8 indexed documents, 36 chunks and 36 FAISS vectors.
 - [x] Backup / restore: pre-sync SQLite/FAISS archive extracted to a separate test volume; SQLite quick check ok, zero FK violations, 15 documents, 36 chunks, FAISS IndexIDMap2 dimension 384 / 36 vectors, exact vector-ID parity.
 - [x] Post-sync Docker integrity: SQLite quick_check ok, zero FK violations, 15 documents, 36 chunks; FAISS 36 vectors and exact ID parity. FAISS SHA-256 unchanged pre/post sync; SQLite hash changed because sync-history rows were recorded.
-- [x] Security scans: source Gitleaks 92 files / zero findings; full nine-commit history scan / zero findings after reviewed placeholder false-positive allowlist; pip-audit OSV on development and production complete hash locks / no known vulnerabilities; npm production audit / zero vulnerabilities.
-- [ ] Fresh independent GitHub clone installation and clean-environment end-to-end verification — pending final tested branch push.
-- [ ] Reviewed PR merge, version tag and GitHub Release — pending clean-clone and final release gates.
+- [x] Security scans: source Gitleaks 92 files / zero findings; full nine-commit history scan / zero findings after reviewed placeholder false-positive allowlist; pip-audit OSV on development, production and pip-bootstrap hash locks / no known vulnerabilities; npm production audit / zero vulnerabilities.
+- [x] Fresh independent GitHub clone installation and clean-environment verification — hash-locked Python install, npm ci, 61 backend tests, 5 frontend tests, default Playwright 5/5, sample indexing 9 documents / 44 chunks, live browser answer/citation and restricted abstention, SQLite/FAISS parity and API-restart persistence passed. Drive remained intentionally unconfigured in the clean clone; live Drive UI sync was separately verified against the configured Docker launch.
+- [ ] Reviewed PR merge, version tag and GitHub Release — pending final PR review and post-merge checks.
 - [ ] Physical demo recording — pending user recording; script and privacy checklist are prepared in DEMO_GUIDE.md.
 
 Docker data is separate from the native Mac data directory. Live UI tests did not write to Drive source files. The current local Docker UI is at http://127.0.0.1:5175 and is not publicly deployed. The backend Trivy exception remains local-only and must be rechecked before any broader deployment.
+
+
+## Current completion status — 30 December 2026
+
+- [x] Backend pytest — 70/70 passed (five SWIG deprecation warnings).
+- [x] Ruff, compileall, pip check and Bandit — passed (Bandit zero findings).
+- [x] Frontend TypeScript, ESLint, Vitest — 11/11 passed; production Vite build passed.
+- [x] npm production audit — zero findings; pip-audit OSV on development/production/bootstrap locks — no known vulnerabilities.
+- [x] Primary-worktree Playwright — 6/6 deterministic tests passed, including partial sync failure result; five opt-in live tests skipped.
+- [x] Real MiniLM + FAISS + Ollama evaluation — 13/13 scenarios passed on an isolated snapshot of Docker application data.
+- [x] OCR hardening — PDF size/page caps, bounded OCR worker and temp cleanup; six Docker OCR smoke checks passed.
+- [x] Clean clone at audited commit 5126b592 — new locked Python environment/npm ci/sample extraction+index; 61 backend tests passed; 9 documents indexed, 44 chunks; source-cited answers and restricted abstention passed; restored data survived API restart.
+- [x] Gitleaks final staged/tracked source scan — zero findings across 100 files; history scan — zero findings across all nine commits.
+- [ ] Live Google Drive UI add/update/rename/delete acceptance — BLOCKED pending a disposable Drive test folder and interactive authorization as needed. Existing no-op/idempotence syncs do not satisfy this acceptance gate.
+- [ ] Backend Docker Trivy — NOT CLEAN: 95 HIGH package records (93 affected, one fix-deferred, one stale/fixed) and one CRITICAL affected record; 42 distinct HIGH CVEs and one distinct CRITICAL CVE. User risk acceptance is pending. Do not publish the backend image.
+- [ ] Fresh clean clone and Docker build from the final completion commit — pending commit/push; do not treat the earlier 5126b592 clone as verification of subsequent uncommitted OCR/frontend changes.
+- [ ] PR review/merge, post-merge main regression, tag/release — BLOCKED until mandatory gates pass and residual security risk is accepted/remediated.
+- [ ] Final recording — pending user acceptance and user recording upload. No video was fabricated or recorded by the assistant.

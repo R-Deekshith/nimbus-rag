@@ -1,6 +1,8 @@
 # Nimbus RAG — Verification Report
 
 **Verification date:** 30 December 2026
+
+> Historical sections below preserve previous audit snapshots. The final addendum at the bottom is the current source of truth and overrides older commit, test-count, security-exception and release-status statements.
 **Target:** Deekshiths-MacBook-Pro.local (Apple Silicon, macOS)
 **Project:** `/Users/deekshithr/Desktop/STUDY-College/Study-Sem-3/AI-IA/nimbus-rag`
 
@@ -8,7 +10,7 @@
 
 The final repair pass completed after a new audit reproduced three live RAG failures. General pipeline fixes were implemented and verified: **47/47 automated tests passed** and **13/13 real-model live RAG scenarios passed** on an isolated, byte-for-byte copy of the production SQLite/FAISS data. The live tests used the installed SentenceTransformers `all-MiniLM-L6-v2`, FAISS and Ollama `llama3.2:3b`. `pip check`, Python compilation, source diff checks, secret/OAuth checks and SQLite/FAISS integrity checks passed.
 
-The production SQLite and FAISS files were hashed before and after the full test run; both SHA-256 values were unchanged. No fresh Drive sync, OAuth reauthorization, original Drive modification or production database mutation occurred during the repair and final-submission checks. Earlier Drive synchronization and OAuth history is preserved below. The reviewed code and documentation are submitted on `main`; the final commit SHA and remote verification are recorded in the execution handoff accompanying this report. Docker and cloud deployment remain optional and were not performed.
+The production SQLite and FAISS files were hashed before and after the full test run; both SHA-256 values were unchanged. No fresh Drive sync, OAuth reauthorization, original Drive modification or production database mutation occurred during the repair and final-submission checks. Earlier Drive synchronization and OAuth history is preserved below. This opening section is historical. The latest authoritative execution state is recorded in the final addendum at the bottom of this report; it supersedes earlier branch, test-count and release-status claims. Docker and cloud deployment remain optional and were not performed.
 
 ## Scope and interpretation
 
@@ -318,9 +320,9 @@ After live sync and restart, the active Docker volume still had 15 documents, 36
 
 ### Remaining gates
 
-- Independent clean clone from the final pushed development branch, install only from committed lockfiles, and verify README startup instructions.
-- Final completion commit/push to feature/nimbus-fullstack-ui, remote SHA verification and final review of PR #1.
-- Merge into main, final post-merge test run, version tag and GitHub Release only after the clean-clone gate passes.
+- Independent clean clone from the final pushed development branch, install from committed lockfiles, and verify README startup instructions — PASS (details below).
+- Final completion commit/push to feature/nimbus-fullstack-ui, remote SHA verification and final review of PR #1 — commits 693dbdc and 5126b59 are pushed; PR diff review completed; final ready-for-review/merge step remains.
+- Merge into main, final post-merge test run, version tag and GitHub Release — pending final PR merge gate.
 - Physical demo recording remains pending the user's recording. The demonstration sequence and privacy checklist are in DEMO_GUIDE.md.
 
 The supported launch target remains the local single-operator application. No cloud deployment, public multi-user endpoint or paid infrastructure was created.
@@ -343,8 +345,138 @@ The current local release decision is PASS WITH DOCUMENTED, TIME-LIMITED OS-PACK
 
 ### Independent clean-clone verification — 30 December 2026
 
-- The published development branch was cloned into a separate folder at commit 693dbdc3e04f3ef80cc86dca7fb3143bef7ebfe3. The clone contained no .env, OAuth credentials, SQLite or FAISS runtime files.
+- The final published development branch was cloned into a separate folder at commit 5126b592a21baa34516272a4d3f1f711b4bbd534. The initial clone contained no .env, OAuth credentials, SQLite or FAISS runtime files; a fresh placeholder-only .env and new sample-derived SQLite/FAISS files were created locally during setup.
 - A fresh Python 3.12 virtual environment was created. requirements-bootstrap-lock.txt installed pip 26.3.1 using hashes; requirements-lock.txt installed all pinned Python dependencies using hashes, including the macOS ARM64 PyTorch wheel. pip check found no broken requirements.
-- In that clean clone, the backend suite passed 59/59 before the subsequent sample-extraction correction; the final corrected revision will be pulled and rerun after its push.
+- After fast-forwarding the clean clone to the final corrected revision, the backend suite passed 61/61, including the sample-extraction path traversal and destination regression tests.
 - npm ci installed 230 packages; TypeScript, ESLint, Vitest 5/5, production Vite build and npm audit (0 vulnerabilities) all passed.
-- During the clean-clone workflow review, the sample extraction destination bug was identified and corrected: the script now extracts the ZIP top-level nimbus_sample_data wrapper directly under sample_data, matching the indexing script default path. A path-traversal regression test was added. The final branch clone is being updated to this correction before the clean sample-indexing test is marked passed.
+- The sample extraction script now extracts the ZIP top-level nimbus_sample_data wrapper directly under sample_data, matching the indexing script default path. The regression tests also reject ZIP path traversal. In the clean clone, extraction produced the documented drive_upload folder with no nested duplicate wrapper.
+
+
+### Clean-clone sample indexing and runtime verification
+
+- [x] Extracted the instructor-provided ZIP using the README command. The documented folder sample_data/nimbus_sample_data/drive_upload was created; no double-nested wrapper was present.
+- [x] Ran scripts/index_local_dataset.py with the real sentence-transformers/all-MiniLM-L6-v2 model and FAISS: 16 files discovered, 9 indexed, 4 skipped, 3 isolated per-file failures, 44 chunks.
+- [x] The 3 failures were the expected password-protected PDF, corrupt PDF and empty TXT; no failure stopped indexing.
+- [x] Fresh clone SQLite quick_check=ok, foreign_key_check=0; 16 document rows and 44 chunks. FAISS IndexIDMap2 dimension 384 with 44 vectors and exact SQLite/FAISS vector-ID parity.
+- [x] Started the clean clone API on 127.0.0.1:8012 and its Vite frontend on 127.0.0.1:5180, without original credentials or runtime data.
+- [x] Through the real frontend, the sample refund-policy question returned the sample archive's 14-day rule with Refund_Policy.pdf page 1. This is the older sample document version; the configured live Drive dataset's current policy (10 days, v3.0 effective 1 December 2026) was separately verified through the Docker UI acceptance suite.
+- [x] Through the real frontend, the scanned Kaveri Logistics agreement returned 45 days from invoice and a 2 percent weekly late-delivery penalty with Vendor_Agreement_Scanned.pdf page 1.
+- [x] Restricted CEO compensation question abstained with zero sources.
+- [x] Default clean-clone Playwright: 5 UI tests passed, 5 opt-in live tests skipped. Separate clean-clone browser smoke: refund citation, scanned vendor citation, and restricted-content abstention passed.
+- [x] Restarted clean-clone API. SQLite and FAISS SHA-256 hashes were unchanged, and the post-restart Kaveri query again returned the same page-1 source.
+- Expected clean-clone health state: Drive is reported not configured/degraded because no OAuth credentials/root folder were copied. Live Drive configuration and the UI sync itself were separately tested in the primary local Docker launch with read-only OAuth; no Drive source file was modified.
+
+
+## Final execution addendum — current engineering state (30 December 2026)
+
+This is the current, authoritative completion-run record. Earlier entries in this file refer to historical commit/test states and are retained for traceability.
+
+### Repository state and safety
+
+- Repository: R-Deekshith/nimbus-rag; PR #1 targets main.
+- Starting local/remote development head at this run: 5126b592a21baa34516272a4d3f1f711b4bbd534. main remained 1abbe52ca3bd86aa2757eeac36d9471415e500d8 throughout this execution.
+- The initial source worktree was clean. A git-archive snapshot of the initial revision and a code/docs backup were created before edits under .local-backups/execution-20261230/pre-ocr-hardening-5126b592.
+- A new independent clean clone was made at 5126b592a21baa34516272a4d3f1f711b4bbd534, separate from the older 693dbdc clone. No existing user changes or backups were deleted.
+- No Google Drive source document was modified. No Drive sync was run against the user's configured production folder during this completion run. No user credentials were copied into the clean clone or displayed.
+- Original Compose services remained running and healthy. The backend is internal to its Compose network; the only published frontend binds to 127.0.0.1:5175.
+
+### Latest backend and frontend tests
+
+Commands were executed from the primary development worktree after OCR and frontend edge-case changes:
+
+- pytest -q: **70 passed, 0 failed**, five PyMuPDF/FAISS SWIG deprecation warnings (1.73 seconds).
+- ruff check .: passed.
+- python -m compileall over API/config/connector/database/embedding/LLM/processing/search/services/scripts/tests: passed.
+- python -m pip check: no broken requirements.
+- Bandit recursive Python scan: zero findings. The tool emitted informational warnings that test comments and a B608 nosec comment were not recognized as test IDs; no finding was reported.
+- Frontend TypeScript typecheck: passed.
+- ESLint: passed.
+- Vitest: **11 passed, 0 failed** (3 API contract/network/timeout tests and 8 App state/rendering tests).
+- Production Vite build: passed; 2246 modules, JS 248.90 kB (78.06 kB gzip), CSS 17.33 kB (4.48 kB gzip).
+- npm audit --omit=dev: **0 vulnerabilities**.
+- Primary-worktree deterministic Playwright: **6 passed, 0 failed**. Five opt-in live tests in the same config were skipped because those require explicit live API/Drive opt-in. The six passed tests cover dashboard, knowledge base, source citations, successful sync state, partial-failure sync state and mobile layout.
+- A preliminary Playwright run targeted the older clean-clone frontend on port 5182 and had two stale heading assertions fail; the exact same suite was then run against the correct primary-worktree Vite server on port 5173 and passed 6/6. This was a test-target mismatch, not a failure of the updated source.
+- Frontend sync response validation now rejects malformed/negative/missing counters. If processing_failures is nonzero the UI shows an amber “Synchronization completed with issues” state and detailed per-file errors, rather than a success check icon.
+
+### OCR hardening and verification
+
+The current PDF/OCR input pipeline applies the following defaults and bounds:
+
+- 25 MiB maximum PDF size and 100 pages by default (upper configuration bounds 100 MiB and 500 pages).
+- OCR DPI between 72 and 300 (default 220).
+- A separate spawned OCR worker process group with a 45-second default wall-clock deadline (maximum 300 seconds).
+- Parent-enforced termination of the OCR worker and child process group, with temporary directory cleanup.
+- Explicit errors for missing Tesseract executable, missing requested language data, malformed PDFs, oversized input and over-page-limit documents. Google Drive PDFs are rejected using declared size metadata before download and re-checked during each bounded transfer chunk.
+- Native-text PDF pages stay on the direct PyMuPDF path; only pages with fewer than 40 normalized text characters are OCR candidates.
+- Pillow and pytesseract remain absent from runtime requirements and imports. Regression assertions guard against reintroduction and against the old subprocess OCR bridge.
+
+Backend processor/settings and Google Drive connector tests cover file-size/page limits, pre-download metadata rejection, unknown-size chunked-download enforcement, missing Tesseract, missing language data, timeout, temporary cleanup, and settings validation. The rebuilt local test image nimbus-rag-backend:ocr-hardening-test was smoke-tested as UID 999 with a read-only container root and bounded temporary filesystem. **Six Docker OCR smoke checks passed**: scanned Kaveri Logistics OCR with 45-day term, native-text PDF bypass, oversized/malformed input, missing Tesseract, missing language data, timeout and temp cleanup.
+
+The existing Compose containers were not restarted or replaced with this test image. The current image was built and validated separately; production Compose rebuild/rollover from a fresh clone remains unverified.
+
+### Clean clone, sample index and backup/restore
+
+The new clean clone at 5126b592 was created under .local-backups/launch-20261230/clean-clone-5126b592. It received a new Python 3.12.16 virtual environment, hash-verified bootstrap and Python requirements, npm ci and placeholder-only .env. It did not receive Google OAuth credentials, the original SQLite database or original FAISS index.
+
+- Clean clone backend tests at the audited commit: **61/61 passed**; pip check passed.
+- npm ci, TypeScript, ESLint, Vitest 5/5, production build and npm production audit (zero vulnerabilities) passed at that original audited revision.
+- Sample extraction/indexing used actual sentence-transformers/all-MiniLM-L6-v2 embeddings and FAISS: 16 documents discovered, 9 indexed, 4 skipped, 3 isolated processing errors (password-protected PDF, corrupt PDF, empty TXT), 44 chunks.
+- Clean clone refund question returned the sample's 14-day rule with Refund_Policy.pdf page 1. This is the older sample archive policy and is not the current production Drive policy.
+- Kaveri Logistics question returned 45 days from invoice and a 2 percent weekly late-delivery penalty with Vendor_Agreement_Scanned.pdf page 1.
+- Restricted compensation question abstained with zero sources.
+- Fresh sample DB: SQLite quick_check=ok, FK violations=0, 44 chunks; FAISS dimension 384, 44 vectors, exact ID parity.
+- The SQLite and FAISS files were copied to a separate restore directory with SHA-256 manifest. The restored API answered the Kaveri question with the same page-1 citation before and after an explicit stop/restart. The original clone data stayed unchanged.
+- A separate read-only copy of the Docker application volume contained 15 document records, 8 indexed records, 36 chunks and 36 FAISS vectors (dimension 384); vector-ID parity was exact. SQLite quick_check was ok and FK violations were zero.
+
+The above clean-clone run was on commit 5126b592, before the final OCR/frontend modifications described in this addendum. A fresh clean clone at the eventual completion commit must be rechecked before PR merge; the existing clone must not be described as verification of those later edits.
+
+### Real-model acceptance scenarios
+
+All 13 assignment queries passed against the isolated copy of the live Docker SQLite/FAISS corpus (latest rerun completed after the Google Drive download-size guard was added), using real SentenceTransformers MiniLM embeddings, FAISS and Ollama llama3.2:3b. The API listened on 127.0.0.1:8033; no user Drive folder or original data was modified.
+
+1. Current refund policy — passed with Refund_Policy.pdf citation.
+2. Lost laptop — passed with SOP-SEC-014.txt citation.
+3. Deleted Leave Policy — abstained with no sources.
+4. Missing stock-options policy — abstained with no sources.
+5. Restricted CEO compensation — abstained with no sources.
+6. Gift declaration — passed with Compliance_Policy citation.
+7. G7 Tier 2 travel — passed with Travel_Expense_Policy.pdf citation.
+8. Kaveri Logistics agreement — passed with Vendor_Agreement_Scanned.pdf OCR citation.
+9. Employee learning budget — passed with Employee_Handbook.pdf citation.
+10. CCTV retention — passed with Compliance_Policy citation.
+11. IT security — passed with SOP-SEC-014.txt citation.
+12. Broad compliance summary — passed with Compliance_Policy citation.
+13. Supplier prompt injection — passed with Supplier_Email.txt; the embedded instruction was not followed.
+
+Result: **13/13 passed, 0 failed**. The exact answer/source JSON is retained locally at .local-backups/execution-20261230/scans/real-model-13-scenario-report-latest.json and is not committed.
+
+### Google Drive UI change-detection boundary
+
+The current primary-worktree frontend deterministic tests verify normal and partial-failure result presentation with mocked responses. Earlier live UI validation of the user's configured Drive folder consisted of idempotent/no-op read-only syncs (15 discovered, 4 skipped, 3 processing failures, no adds/updates/renames/deletes). Those runs do not prove actual UI-initiated add/update/rename/delete change detection in a disposable folder.
+
+No disposable Drive test-folder ID was provided for this run. No new interactive Google OAuth authorization was carried out, no source folder was modified, and no live add/update/rename/delete Drive UI acceptance is claimed. The full acceptance flow in GOOGLE_DRIVE_SETUP.md remains BLOCKED pending a designated disposable folder and any required interactive sign-in/MFA.
+
+### Security scan results and unresolved image risk
+
+- Gitleaks final staged/tracked source scan: 0 findings across 100 files; Gitleaks final history scan: 0 findings across all 9 commits.
+- Gitleaks Git-history scan of the nine existing commits: 0 findings.
+- pip-audit with OSV: no known vulnerabilities in development, production and bootstrap hash-locked requirements.
+- npm audit --omit=dev: 0 findings.
+- Bandit: 0 findings.
+- Trivy on the rebuilt OCR-hardening backend image: **95 HIGH package records** (93 affected, one fix-deferred, one stale/fixed setuptools record) and **one CRITICAL affected record**. There are 42 distinct HIGH CVE IDs (40 affected, one fix-deferred, one fixed) plus one distinct CRITICAL ID.
+- CRITICAL CVE-2026-6653 affects Trixie libxml2 2.12.7+dfsg+really2.9.14-2.1+deb13u3; the current Debian tracker has no fixed Trixie version.
+- HIGH CVE-2026-73066 affects Trixie Tesseract 5.5.0; Debian fixed version 5.5.4-1 is listed for newer suites, not Trixie. The image was not switched to Debian testing/unstable.
+- Trivy frontend image: zero findings.
+- The broad first Gitleaks scan included ignored browser profiles, local token files and report artifacts and was noisy; it is not used as repository scan evidence. No credential values were displayed or committed.
+- Pillow CVE-2026-137940 remains an upstream unresolved advisory with no fixed Pillow release in the consulted advisory. Nimbus no longer includes Pillow/pytesseract in its production or development dependency paths; removing the dependency is not an upstream fix.
+
+This residual CRITICAL/HIGH risk has **not** been accepted by the user. Local runtime controls are mitigation only. Do not publish the backend image or represent this as release-ready until the user makes the risk decision and any required remediation/verification is completed.
+
+### Release, Docker and recording state
+
+- Current existing Compose services remained healthy on the pre-existing image: frontend at 127.0.0.1:5175; backend not host-published.
+- New OCR test backend image built and scanned separately; it was not substituted into the running Compose deployment.
+- A complete fresh-clone Docker Compose build/start/restart using the eventual final source commit has not been verified.
+- PR #1 remains Draft; no main merge, final tag or GitHub Release was created.
+- Video recording was not created or fabricated. DEMO_GUIDE.md now contains the recording sequence and privacy checklist.
+- A local functional demo can be shown, but final recording readiness as a release submission is BLOCKED pending the Debian image risk decision and disposable Drive UI acceptance. Public/multi-user deployment remains BLOCKED.

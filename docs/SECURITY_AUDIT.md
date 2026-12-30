@@ -6,7 +6,7 @@
 
 ## Executive result
 
-Application dependencies and source-secret checks pass, and the Docker frontend image has no Trivy vulnerability findings. The backend image still contains Debian Trixie OS-package advisories. Those findings are not hidden or waived as “clean”: a local-only, time-limited exception is recorded below because the affected high-risk functions are not part of Nimbus's enabled request paths and the container is now non-root, capability-free, read-only at the root filesystem, and reachable only through a loopback-published Nginx frontend.
+Application dependency and source-secret checks pass, and the Docker frontend image has no Trivy vulnerability findings. The backend image still contains Debian Trixie OS-package advisories. They are not hidden or waived as clean. Runtime controls reduce exposure in the tested local-only deployment, but the user has not accepted the residual CRITICAL/HIGH risk. This risk requires the user's explicit decision before release or a recording that represents the project as release-ready.
 
 This is a controlled local single-operator posture, not a clean OS-image scan, a SaaS security assessment, or permission to publish the backend image to an external registry.
 
@@ -17,7 +17,7 @@ This is a controlled local single-operator posture, not a clean OS-image scan, a
 - Pillow and pytesseract have been removed from requirements.txt, requirements-prod.in, requirements-lock.txt and requirements-prod-lock.txt.
 - OCR now calls PyMuPDF's Page.get_textpage_ocr with the system Tesseract executable and installed language data. The runtime OCR path does not invoke Pillow, pytesseract, ImageMath or a subprocess OCR bridge.
 - A regression test prevents reintroduction of Pillow/pytesseract or the old subprocess bridge into the OCR implementation.
-- The scanned Vendor_Agreement_Scanned.pdf was OCR-processed on macOS and inside the hardened Docker image; both extracted “Kaveri Logistics” and the 45-day payment term.
+- The scanned Vendor_Agreement_Scanned.pdf was OCR-processed on macOS and inside the hardened Docker image; both extracted “Kaveri Logistics” and the 45-day payment term. The current implementation uses a bounded spawned OCR worker, process-group timeout/termination and temporary-directory cleanup.
 - Conclusion: CVE-2026-137940 is no longer present in Nimbus's Python dependency graph. This is dependency removal, not an upstream Pillow patch. Reassess before any future Pillow reintroduction.
 
 ## Python and JavaScript dependencies
@@ -44,11 +44,11 @@ The backend's 95 HIGH package records comprise 93 records marked affected across
 
 Debian's own tracker marks several of these Trixie findings as “no-dsa (Minor issue)” or “postponed”; that distribution decision does not make the CVEs disappear. Examples and the exact local reachability assessment are listed below. The frontend image is clean in this scan.
 
-## Residual OS findings — local-only exception
+## Residual OS findings — local-only risk assessment (not accepted)
 
 | Finding group | Affected function described by advisory | Nimbus reachability assessment and controls |
 |---|---|---|
-| libxml2: CVE-2026-6653 (Trivy CRITICAL), CVE-2026-74860 and related XML parser entries | Crafted XML parsing / XML Python binding paths | Debian marks CVE-2026-6653 Trixie “no-dsa (Minor issue)”. Nimbus has no application XML parser imports or user-provided XML/archive ingestion path. DOCX parsing uses the lxml wheel, whose inspected runtime/compiled libxml version is 2.14.6, not the system libxml 2.12.7 package. The system libxml is a transitive library in the Tesseract/libarchive dependency tree; Nimbus OCR sends a PyMuPDF-produced page image to Tesseract, not an XML document. Residual transitive-library risk remains and is why the exception is local-only. |
+| libxml2: CVE-2026-6653 (Trivy CRITICAL), CVE-2026-74860 and related XML parser entries | Crafted XML parsing / XML Python binding paths | Debian marks CVE-2026-6653 Trixie “no-dsa (Minor issue)”. Nimbus has no application XML parser imports or user-provided XML/archive ingestion path. DOCX parsing uses the lxml wheel, whose inspected runtime/compiled libxml version is 2.14.6, not the system libxml 2.12.7 package. The system libxml is a transitive library in the Tesseract/libarchive dependency tree; Nimbus OCR sends a PyMuPDF-produced page image to Tesseract, not an XML document. Residual transitive-library risk remains; no user risk acceptance has been recorded. |
 | Tesseract: CVE-2026-73066, CVE-2026-88047, CVE-2026-88048, CVE-2026-88051, CVE-2026-88052, CVE-2026-88053 | Crafted .traineddata model deserialization / malformed LSTM model components | Debian lists Trixie Tesseract 5.5.0 as vulnerable with no-DSA/minor-issue notes; upstream fixes include newer Tesseract releases. Nimbus uses only the image's built-in English traineddata. The model directory and traineddata file are root-owned and read-only; users cannot upload or replace model files through the app. PDFs are rasterized by PyMuPDF before OCR. The system traineddata is not supplied by an end user. |
 | Expat: CVE-2026-113351, CVE-2026-115506, CVE-2026-117610, CVE-2026-118370, CVE-2026-137992 | XML_ParserReset, external entity and malformed XML parser paths | No application source imports xml, pyexpat, ElementTree or lxml directly for XML parsing. DOCX extraction uses the lxml wheel and its bundled libxml 2.14.6. No arbitrary XML input route is exposed. |
 | SQLite: CVE-2026-119373, CVE-2026-119374, CVE-2026-119379, CVE-2026-119586, CVE-2026-154739 and CVE-2026-154740 | FTS5 indexes, session changesets, .recover or crafted SQL state | Nimbus creates only its documents/chunks/sync tables and conventional indexes; source review found no FTS virtual table, MATCH query, session/changeset use, .recover invocation or extension loading. External request values are supplied as bound SQL parameters. The local SQLite file is owned by the single operator and is not an untrusted database-upload endpoint. |
@@ -85,8 +85,8 @@ These are reachability mitigations for this exact local product configuration, n
 
 ## Code and repository scanning
 
-- Current source/configuration/documentation Gitleaks scan: 92 files, zero findings.
-- Full Git history Gitleaks scan: nine commits, zero findings after review of two historical false-positive fingerprints. Both matches were literal YOUR_APP_API_KEY placeholders in README curl examples, not usable credentials; the exact fingerprints are in .gitleaksignore.
+- Final staged/tracked source Gitleaks scan: 100 files, zero findings.
+- Final Git history Gitleaks scan: nine commits, zero findings.
 - Bandit recursive Python scan: zero findings.
 - Frontend browser bundle: no API key, OAuth token, client secret or restricted-access key is exposed. Development key injection is server-side through the Vite proxy; Docker key injection is server-side through Nginx.
 - Git ignores .env, .env.docker, .secrets contents, runtime data, local backups, virtual environments, model caches, Playwright artifacts and demo video formats.
@@ -107,15 +107,58 @@ The frontend is published only on 127.0.0.1:5175. The backend port is only expos
 
 The Docker OAuth scope is exactly https://www.googleapis.com/auth/drive.readonly. The initial host token is copied once into a separate persistent named token volume with mode 0600 so refreshes do not write back to the read-only host credential mount.
 
-## Remaining security boundaries and expiry of exception
+## Remaining security boundaries and required decision
 
-- The backend Trivy OS-package scan is not clean: 40 HIGH CVEs and one CRITICAL CVE remain in affected status in Debian Trixie package metadata. The local-only exception is time-limited and must be reviewed at the next Debian Trixie point/security update, Tesseract upgrade, base-image update, or release—whichever occurs first.
+- The backend Trivy OS-package scan is not clean: 40 distinct HIGH CVEs and one CRITICAL CVE remain marked affected in current package metadata. A local-only exception has not been accepted by the user. Re-check Debian Trixie/Tesseract updates before any release; do not infer acceptance from technical mitigations.
 - Before public deployment, remove or upgrade the affected OS packages and obtain a fresh Trivy scan with no unresolved applicable HIGH/CRITICAL findings. Do not publish the current backend image to a public container registry.
 - No multi-user identity, authorization, per-user Drive OAuth, tenant isolation or query-time per-user Drive ACL enforcement exists.
 - No public internet exposure, TLS termination, public rate limiting, managed database, production secret manager or operational incident-response service has been configured.
 
 ## Release decision
 
-**Local single-operator launch:** PASS WITH DOCUMENTED, TIME-LIMITED OS-PACKAGE EXCEPTION, conditional on loopback-only use and the exact container controls above. The backend image still has HIGH/CRITICAL Trivy records; do not call its scan clean.
+**Local technical operation:** The existing localhost Docker application and a separately built OCR-hardening test image were exercised successfully. This is functionality evidence, not user acceptance of residual security risk.
 
-**Public multi-user deployment or public backend image publication:** BLOCKED until the architecture and outstanding OS-package advisories are resolved and independently verified.
+**Local release / recording representing release readiness:** BLOCKED pending the user's explicit decision on the one CRITICAL and 95 HIGH backend-image records, and completion of disposable Google Drive UI change-detection acceptance.
+
+**Public multi-user deployment or public backend image publication:** BLOCKED. Do not publish the current Debian backend image. Resolve or independently justify every applicable CRITICAL/HIGH issue first.
+
+## Latest execution verification — 30 December 2026
+
+- Rebuilt local test image: nimbus-rag-backend:final-candidate, based on pinned Python 3.12 slim Trixie digest sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76.
+- Latest Trivy result: backend Debian 13.8, 95 HIGH package records (93 affected, one fix-deferred, one stale/fixed) and one CRITICAL affected record. There are 42 distinct HIGH CVE IDs and one distinct CRITICAL CVE ID. CRITICAL CVE-2026-6653 is libxml2 2.12.7+dfsg+really2.9.14-2.1+deb13u3; no fixed Trixie version is reported. CVE-2026-73066 affects Trixie Tesseract 5.5.0; newer suites list 5.5.4-1. No testing/unstable repository was mixed into the Dockerfile.
+- Complete package JSON is held locally at .local-backups/execution-20261230/scans/trivy-backend-final-candidate.json; do not commit scan artifacts or local runtime data.
+- Frontend image Trivy result: zero findings in the current scan.
+- Gitleaks final staged/tracked source scan: zero findings across 100 files; Gitleaks final history scan: zero findings across all nine commits.
+- pip-audit using OSV: no known vulnerabilities in development, production or bootstrap hash locks. npm audit --omit=dev: zero. Bandit: zero findings. pip check: clean.
+- The latest backend suite is 70/70 passed (five SWIG deprecation warnings); Ruff, compileall and Bandit passed. Frontend TypeScript, ESLint, Vitest 11/11, production build and npm production audit passed. Deterministic Playwright is 6/6 passed; five opt-in live tests were skipped.
+- OCR defaults: 25 MiB / 100 pages, DPI 72–300, 45-second worker timeout (configurable to 300 seconds), process-group termination, worker-only temporary storage and explicit missing-binary/language-data errors. Six Docker OCR smoke checks passed, including scanned Kaveri and native-text PDF in a non-root, read-only container. Native Mac OCR test also passed.
+- Google Drive PDFs are rejected by declared size metadata before download and rechecked after bounded chunks when metadata is missing or inaccurate.
+- Pillow and pytesseract remain absent from runtime dependency manifests and imports. The upstream Pillow advisory is not fixed by Nimbus removing the dependency; re-audit if reintroduced.
+- This residual CRITICAL/HIGH risk has **not** been accepted by the user. Local runtime controls are mitigation only. Do not publish the backend image or represent this as release-ready until the user makes the risk decision and applicable remediation/verification is completed.
+
+### Complete Trivy CVE inventory and Debian package assessment
+
+The groups below enumerate all distinct CVE IDs in trivy-backend-final-candidate.json (42 HIGH IDs and one CRITICAL ID). Installed package versions are those reported by Trivy. Debian status is the 30 December 2026 lookup. Forky/Sid versions are not treated as drop-in Trixie upgrades without a separately validated migration.
+
+| Package group (installed version) | Trivy CVE IDs | Debian tracker / fixed-version assessment |
+|---|---|---|
+| libxml2 2.12.7+dfsg+really2.9.14-2.1+deb13u3 | CRITICAL CVE-2026-6653; HIGH CVE-2026-74860, CVE-2026-86138, CVE-2026-86140, CVE-2026-86142, CVE-2026-86143, CVE-2026-86144 | Trixie vulnerable for queried issues; Forky/Sid 2.15.4+dfsg-1. Some Trixie issues are marked no-DSA/minor and intended for a point release; that is not a fixed installed package. |
+| Tesseract 5.5.0-1+b1 | CVE-2026-73066, CVE-2026-88047, CVE-2026-88048, CVE-2026-88051, CVE-2026-88052, CVE-2026-88053 | Trixie vulnerable/no-DSA; newer Debian suites carry 5.5.4-1 (upstream fixes in 5.5.3 line). Preserve OCR; do not remove it merely to reduce scan findings. |
+| Expat 2.9.0-1~deb13u1 | CVE-2026-113351, CVE-2026-115506, CVE-2026-117610, CVE-2026-118370, CVE-2026-137992 | Trixie vulnerable. Forky/Sid 2.11.0-2 fixes the first four queried issues; CVE-2026-137992 is still shown vulnerable through 2.11.0 in the tracker. |
+| SQLite 3.46.1-7+deb13u2 | CVE-2026-119373, CVE-2026-119374, CVE-2026-119379, CVE-2026-119586, CVE-2026-154739, CVE-2026-154740 | Trivy marks the installed library package affected. SQLite upstream says CVE-2026-119379 is fixed from 3.54.0; CVE-2026-154739/154740 had no fixed version reported as of 3.55.0. CVE-2026-119586 is explicitly described upstream as not a bug in the core SQLite library: it concerns unsafe use of the CLI .recover dot-command, not Nimbus' Python SQLite API. Other SQLite CVEs remain in Trivy results and need re-checking against refreshed Debian/SQLite advisories. |
+| curl/libcurl 8.14.1-2+deb13u7 | CVE-2026-12064, CVE-2026-8458 | Trixie vulnerable/no-DSA for specific curl invocation patterns; Forky/Sid 8.24.0-1 listed fixed. Reachability depends on those curl options/auth patterns; package remains in image. |
+| Kerberos 1.21.3-5+deb13u2 | CVE-2026-137717, CVE-2026-144713, CVE-2026-144715 | Trixie and Forky 1.22.3-1 remain vulnerable in tracker; upstream fix target is MIT krb5 1.22.4. No fixed Debian package version was listed. |
+| glibc 2.41-12+deb13u6 | CVE-2026-146838 | Trixie vulnerable/no-DSA; Forky 2.44-6 / Sid 2.44-7 fixed. Core runtime library; release blocker pending supported Trixie update or validated base migration. |
+| systemd 257.13-1~deb13u1 | CVE-2026-16742 | Trixie vulnerable/no-DSA; Forky 262.2-1 fixed. Container does not run systemd as PID 1; underlying package finding is not fixed. |
+| util-linux 2.41.5-0+deb13u1 (split packages) | CVE-2026-76642, CVE-2026-78408, CVE-2026-78409, CVE-2026-78410 | Trixie vulnerable/no-DSA; Forky/Sid 2.42.4-1 fixed. Behaviors concern specific mount/nsenter options; backend runs non-root with dropped capabilities but package findings remain. |
+| libtiff 4.7.0-3+deb13u3 | CVE-2026-52490 | Trixie vulnerable/no-DSA (minor); Forky/Sid 4.7.2-1 fixed. Keep in scope for the OCR/image parsing stack. |
+| ACL 2.3.2-2+b1 | CVE-2026-54369 | Trixie vulnerable; Forky/Sid 2.4.0-2 fixed. Advisory requires symlink control by a privileged caller; backend non-root reduces, but does not erase, container/host risk. |
+| ncurses 6.5+20250216-2 | CVE-2025-69720 | Trixie vulnerable/no-DSA (minor CLI infocmp issue); Forky/Sid 6.6+20260608-2 fixed. |
+| libX11 2:1.8.12-1; libXrender 1:0.9.12-1 | CVE-2026-88806, CVE-2026-88807 | Trixie vulnerable/no-DSA; Forky/Sid libX11 1.8.14-1 and libXrender 1:0.9.13-1 fixed. Advisories require a malicious X server and connected X client; container is headless with no X server configured. |
+| dpkg 1.22.22 | CVE-2026-91094 | Trixie vulnerable/no-DSA; Forky/Sid 1.23.12 fixed. Described path is quilt source-package extraction; dpkg is not used by the running request path. |
+| Perl 5.40.1-6+deb13u1 | CVE-2026-9538 | Debian marks Trixie issue postponed while upstream regressions are sorted; Forky/Sid Perl 5.44.0 fixed. Trivy classifies this record fix_deferred. |
+| setuptools 70.3.0 | CVE-2025-47273 | Trivy record is fixed, with fixed version 78.1.1; counted in 95 HIGH records but not an affected current CVE in final image assessment. |
+
+The matrix deliberately separates (1) package metadata status, (2) Debian source tracker status, and (3) Nimbus request-path reachability. A no-DSA or postponed entry means Debian has not shipped a Trixie security update; it must not be described as fixed. A CLI or X-server advisory that does not match the Nimbus request path is a reachability observation, not a blanket declaration of non-applicability. The current backend image remains not cleared for release or public publication until a supported base/package solution, fresh Trivy evidence and the user's explicit decision are available.
+
+Official tracker references consulted (30 December 2026): [libxml2 CVE-2026-86140](https://security-tracker.debian.org/tracker/CVE-2026-86140), [libxml2 CVE-2026-86142](https://security-tracker.debian.org/tracker/CVE-2026-86142), [Tesseract source tracker](https://security-tracker.debian.org/tracker/source-package/tesseract), [Expat source tracker](https://security-tracker.debian.org/tracker/source-package/expat), [curl CVE-2026-12064](https://security-tracker.debian.org/tracker/CVE-2026-12064), [Kerberos source tracker](https://security-tracker.debian.org/tracker/source-package/krb5), [glibc CVE-2026-146838](https://security-tracker.debian.org/tracker/CVE-2026-146838), [systemd source tracker](https://security-tracker.debian.org/tracker/source-package/systemd), [util-linux source tracker](https://security-tracker.debian.org/tracker/source-package/util-linux), [libtiff CVE-2026-52490](https://security-tracker.debian.org/tracker/CVE-2026-52490), [ACL CVE-2026-54369](https://security-tracker.debian.org/tracker/CVE-2026-54369), [ncurses CVE-2025-69720](https://security-tracker.debian.org/tracker/CVE-2025-69720), [libX11 CVE-2026-88806](https://security-tracker.debian.org/tracker/CVE-2026-88806), [libXrender CVE-2026-88807](https://security-tracker.debian.org/tracker/CVE-2026-88807), [dpkg CVE-2026-91094](https://security-tracker.debian.org/tracker/CVE-2026-91094), [Perl CVE-2026-9538](https://security-tracker.debian.org/tracker/CVE-2026-9538), and [SQLite upstream CVE listing](https://www.sqlite.org/cves.html).

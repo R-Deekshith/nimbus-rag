@@ -55,7 +55,12 @@ def create_app(settings: Settings | None = None, *, connector: Any | None = None
     )
     connector = connector or GoogleDriveConnector(settings)
     processor = DocumentProcessor(
-        ocr_enabled=settings.ocr_enabled, ocr_language=settings.ocr_language, ocr_dpi=settings.ocr_dpi
+        ocr_enabled=settings.ocr_enabled,
+        ocr_language=settings.ocr_language,
+        ocr_dpi=settings.ocr_dpi,
+        pdf_max_bytes=settings.pdf_max_bytes,
+        pdf_max_pages=settings.pdf_max_pages,
+        ocr_timeout_seconds=settings.ocr_timeout_seconds,
     )
     chunker = TextChunker(settings.chunk_size, settings.chunk_overlap)
     rag = RAGService(settings, repository, embedder, vector_store, llm)

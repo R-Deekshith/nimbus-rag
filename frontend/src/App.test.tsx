@@ -68,6 +68,31 @@ describe("Nimbus workspace", () => {
     expect(screen.getByText("Backend online")).toBeInTheDocument();
   });
 
+  it("keeps the send action disabled for empty and one-character questions", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = await screen.findByRole("textbox", { name: "Ask Nimbus a question" });
+    const send = screen.getByRole("button", { name: "Send question" });
+    expect(send).toBeDisabled();
+    await user.type(input, "a");
+    expect(send).toBeDisabled();
+    expect(api.askQuestion).not.toHaveBeenCalled();
+  });
+
+  it("shows an explicit Ollama-unavailable state without hiding the workspace", async () => {
+    api.getHealth.mockResolvedValueOnce({
+      ...health,
+      status: "degraded",
+      components: { ...health.components, ollama: { available: false, model: "llama3.2:3b" } },
+      warnings: ["Ollama unavailable."]
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Settings" }));
+    expect(await screen.findByText("Local AI model")).toBeInTheDocument();
+    expect(screen.getByText("Unavailable")).toBeInTheDocument();
+  });
+
   it("submits a question and renders the answer with document/page citations", async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -95,9 +120,29 @@ describe("Nimbus workspace", () => {
     await user.click(screen.getByRole("button", { name: "Sync Google Drive" }));
     expect(screen.getByRole("dialog", { name: "Start Google Drive sync?" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Start sync" }));
-    expect(await screen.findByText("Synchronization response received")).toBeInTheDocument();
+    expect(await screen.findByText("Synchronization completed", { exact: true })).toBeInTheDocument();
     expect(screen.getByText(/Run sync-test-00/)).toBeInTheDocument();
     expect(api.syncDrive).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks a mixed sync with document failures as completed with issues", async () => {
+    api.syncDrive.mockResolvedValueOnce({
+      ...syncResult,
+      files_added: 1,
+      processing_failures: 1,
+      details: [
+        { file: "Good.pdf", action: "added", chunks: 2 },
+        { file: "Corrupt.pdf", action: "failed", error: "Malformed PDF" }
+      ]
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Drive sync" }));
+    await user.click(screen.getByRole("button", { name: "Sync Google Drive" }));
+    await user.click(screen.getByRole("button", { name: "Start sync" }));
+    expect(await screen.findByText("Synchronization completed with issues")).toBeInTheDocument();
+    expect(screen.getByText("Failures", { exact: true })).toBeInTheDocument();
+    expect(screen.queryByText("Synchronization completed", { exact: true })).not.toBeInTheDocument();
   });
 
   it("shows a useful degraded state when the backend is unreachable", async () => {

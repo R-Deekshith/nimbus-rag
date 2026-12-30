@@ -6,7 +6,12 @@ from collections import deque
 from typing import Any
 
 from config.settings import Settings
-from models import DriveAuthError, DriveFile, DrivePermissionError
+from models import (
+    DocumentProcessingError,
+    DriveAuthError,
+    DriveFile,
+    DrivePermissionError,
+)
 
 logger = logging.getLogger(__name__)
 GOOGLE_FOLDER_MIME = "application/vnd.google-apps.folder"
@@ -133,6 +138,17 @@ class GoogleDriveConnector:
 
     def download_file(self, file: DriveFile) -> bytes:
         service = self._get_service()
+        is_pdf = file.mime_type.casefold() == "application/pdf" or file.name.casefold().endswith(".pdf")
+        max_pdf_bytes = self.settings.pdf_max_bytes
+        if is_pdf:
+            try:
+                declared_size = int(file.raw_metadata.get("size") or 0)
+            except (TypeError, ValueError):
+                declared_size = 0
+            if declared_size > max_pdf_bytes:
+                raise DocumentProcessingError(
+                    f"PDF exceeds the configured size limit ({max_pdf_bytes} bytes); download was skipped."
+                )
         try:
             if file.mime_type == GOOGLE_DOC_MIME:
                 request = service.files().export_media(fileId=file.file_id, mimeType="text/plain")
@@ -143,11 +159,18 @@ class GoogleDriveConnector:
             except ImportError as exc:
                 raise DriveAuthError("google-api-python-client is not installed.") from exc
             buffer = io.BytesIO()
-            downloader = MediaIoBaseDownload(buffer, request, chunksize=1024 * 1024)
+            chunk_size = min(1024 * 1024, max_pdf_bytes + 1) if is_pdf else 1024 * 1024
+            downloader = MediaIoBaseDownload(buffer, request, chunksize=chunk_size)
             done = False
             while not done:
                 _, done = downloader.next_chunk()
+                if is_pdf and buffer.tell() > max_pdf_bytes:
+                    raise DocumentProcessingError(
+                        f"PDF exceeds the configured size limit ({max_pdf_bytes} bytes); download was stopped."
+                    )
             return buffer.getvalue()
+        except DocumentProcessingError:
+            raise
         except Exception as exc:  # noqa: BLE001 - normalize download/auth exceptions at this boundary.
             self._raise_drive_error(exc, f"Unable to download Drive file {file.name} ({file.file_id})")
             raise AssertionError("unreachable")

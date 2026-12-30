@@ -39,6 +39,12 @@ The backend runs as the non-root nimbus account (UID 999). Compose drops all Lin
 
 The Debian 13 backend base image still has Trivy HIGH/CRITICAL OS-package findings. The exact finding counts, Debian tracker status and local-only reachability mitigations are recorded in SECURITY_AUDIT.md. The backend image scan is not clean. Keep this stack loopback-only and do not publish the backend image to a public registry. The frontend image had zero Trivy findings at the same scan date.
 
+## PDF/OCR resource limits
+
+The backend limits PDF input to 25 MiB and 100 pages by default. OCR DPI is validated from 72 to 300 (default 220). OCR runs in a dedicated worker process with a 45-second default wall-clock deadline; OCR_TIMEOUT_SECONDS can be set up to 300 seconds. Worker and Tesseract child processes are terminated on timeout and the worker's private temporary directory is removed. Google Drive PDFs are size-checked before download and guarded again during chunked transfer. Docker smoke checks execute as UID 999 with a read-only container root and bounded /tmp tmpfs.
+
+Configure PDF_MAX_BYTES, PDF_MAX_PAGES, OCR_DPI and OCR_TIMEOUT_SECONDS in the backend environment; see docs/OCR.md. The image includes English Tesseract data (eng and osd). Additional languages require an explicit image package addition and regression test.
+
 ## Data and credentials
 
 - SQLite and FAISS persist in the Docker-managed named volume `nimbus-rag-data` (separate from the native Mac `./data/` files).

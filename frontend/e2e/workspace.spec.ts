@@ -62,9 +62,31 @@ test("drive sync requires confirmation and displays response counts",async({page
   await page.getByRole("button",{name:"Sync Google Drive"}).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button",{name:"Start sync"}).click();
-  await expect(page.getByText("Synchronization response received")).toBeVisible();
+  await expect(page.getByText("Synchronization completed", {exact:true})).toBeVisible();
   await expect(page.getByText("e2e-sync-01")).toBeVisible();
 });
+test("partial Drive sync failures are never rendered as a clean success",async({page})=>{
+  await page.route("**/sync-drive",route=>route.fulfill({json:{
+    sync_id:"e2e-sync-partial",source:"gdrive",files_discovered:2,files_added:1,
+    files_updated:0,files_renamed:0,files_deleted:0,files_promoted:0,
+    files_skipped:0,processing_failures:1,chunks_created:2,
+    details:[
+      {file:"Good.pdf",action:"added",chunks:2},
+      {file:"Corrupt.pdf",action:"failed",error:"Malformed PDF"}
+    ]
+  }}));
+  await page.goto("/");
+  await page.getByRole("button",{name:"Drive sync"}).click();
+  await page.getByRole("button",{name:"Sync Google Drive"}).click();
+  await page.getByRole("button",{name:"Start sync"}).click();
+  await expect(page.getByText("Synchronization completed with issues")).toBeVisible();
+  await expect(page.locator(".sync-result-heading")).toHaveClass(/with-errors/);
+  await expect(page.locator(".sync-stats > div").filter({hasText:"Failures"})).toContainText("1");
+  await page.locator(".sync-details summary").click();
+  await expect(page.getByText("Corrupt.pdf")).toBeVisible();
+  await expect(page.getByText(/Malformed PDF/)).toBeVisible();
+});
+
 test("mobile viewport supports navigation and knowledge-base view",async({page})=>{
   await page.setViewportSize({width:390,height:844});
   await page.goto("/");

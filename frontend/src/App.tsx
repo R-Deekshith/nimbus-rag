@@ -107,6 +107,7 @@ function DocumentRow({ document }: { document: DocumentItem }) {
 }
 
 function SyncStats({ result }: { result: SyncResult }) {
+  const hasProcessingFailures = result.processing_failures > 0;
   const stats: [string, number][] = [
     ["Discovered", result.files_discovered], ["Added", result.files_added],
     ["Updated", result.files_updated], ["Renamed", result.files_renamed],
@@ -115,8 +116,10 @@ function SyncStats({ result }: { result: SyncResult }) {
     ["Chunks", result.chunks_created]
   ];
   return <div className="sync-result">
-    <div className="sync-result-heading"><CheckCircle2 size={18} />
-      <div><strong>Synchronization response received</strong><span>Run {result.sync_id.slice(0, 12)} · {result.source}</span></div>
+    <div className={hasProcessingFailures ? "sync-result-heading with-errors" : "sync-result-heading"}>
+      {hasProcessingFailures ? <AlertCircle size={18} /> : <CheckCircle2 size={18} />}
+      <div><strong>{hasProcessingFailures ? "Synchronization completed with issues" : "Synchronization completed"}</strong>
+        <span>Run {result.sync_id.slice(0, 12)} · {result.source}</span></div>
     </div>
     <div className="sync-stats">{stats.map(([label, value]) =>
       <div key={label}><strong>{value}</strong><span>{label}</span></div>)}</div>
