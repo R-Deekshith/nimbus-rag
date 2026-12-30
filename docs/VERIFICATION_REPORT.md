@@ -139,9 +139,18 @@ The five warnings are SWIG/FAISS deprecation warnings from native bindings; no t
 
 ## GitHub submission
 
-**Repository:** pending remote verification.
-**Visibility:** private, as requested.
-**Branch, commit and pushed-file inspection:** will be recorded after the remote push is verified.
+- Repository: https://github.com/R-Deekshith/nimbus-rag
+- Owner: `R-Deekshith`
+- Visibility: **Private** (confirmed through GitHub API).
+- Default branch: `main`.
+- Commit: `29c1fbf19dcea27b8ff6d835e10b684eb895dc81`.
+- Initial push: successful; `main` tracks `origin/main`.
+- Staged and committed files: 51.
+- Remote Git tree: 66 entries, including directory nodes; all 51 committed files are present.
+- Final staged-content scan: no forbidden secret/runtime paths or API-key/private-key patterns.
+- Local worktree: clean after push.
+
+The commit contains application source, automated tests, documentation, environment template, requirements, and the instructor sample ZIP. It excludes `.env`, actual OAuth credential/token files, runtime SQLite/FAISS data, virtualenv, local backups and the duplicate extracted dataset.
 
 ## Optional items and remaining boundaries
 

@@ -70,7 +70,7 @@ Status meanings:
 - [x] Automated test suite — **43 passed, 5 deprecation warnings**.
 - [x] `pip check` — no broken requirements.
 - [x] Python `compileall` — passed.
-- [ ] Private GitHub repository/commit/push — pending final remote verification.
+- [x] Private GitHub repository/commit/push — `https://github.com/R-Deekshith/nimbus-rag`, branch `main`, commit `29c1fbf19dcea27b8ff6d835e10b684eb895dc81`; GitHub visibility, remote SHA and file tree verified.
 - [ ] Docker bonus — optional, not built.
 - [ ] Cloud deployment — optional, not performed.
 
