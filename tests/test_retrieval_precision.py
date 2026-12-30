@@ -20,8 +20,10 @@ def test_rare_term_gate_keeps_laptop_sop_and_rejects_handbook_collision():
         "Generic employee handbook section about ordinary workplace guidance."
         for _ in range(10)
     ] + [
-        "Report a lost or stolen laptop to the IT helpdesk within 2 hours. "
-        "IT locks the account and wipes the device remotely. MFA is mandatory."
+        (
+            "Report a lost or stolen laptop to the IT helpdesk within 2 hours. "
+            "IT locks the account and wipes the device remotely. MFA is mandatory."
+        )
     ]
     query = "What should an employee do if their laptop is lost or stolen?"
     rare = _rare_query_terms(query, corpus)

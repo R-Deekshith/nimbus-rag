@@ -25,8 +25,8 @@ class GoogleDriveConnector:
             return self._service
         try:
             from google.auth.transport.requests import Request
-            from google.oauth2.credentials import Credentials
             from google.oauth2 import service_account
+            from google.oauth2.credentials import Credentials
             from googleapiclient.discovery import build
         except ImportError as exc:
             raise DriveAuthError(
@@ -98,7 +98,7 @@ class GoogleDriveConnector:
                         supportsAllDrives=True,
                         includeItemsFromAllDrives=True,
                     ).execute()
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001 - normalize Drive API client exceptions at this boundary.
                     self._raise_drive_error(exc, f"Unable to list children of Drive folder {parent_id}")
 
                 for item in response.get("files", []):
@@ -148,7 +148,7 @@ class GoogleDriveConnector:
             while not done:
                 _, done = downloader.next_chunk()
             return buffer.getvalue()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - normalize download/auth exceptions at this boundary.
             self._raise_drive_error(exc, f"Unable to download Drive file {file.name} ({file.file_id})")
             raise AssertionError("unreachable")
 

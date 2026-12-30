@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Protocol, Sequence
+from collections.abc import Sequence
+from typing import Protocol
 
 import numpy as np
 
@@ -54,13 +55,15 @@ class SentenceTransformerEmbedder:
     @property
     def dimension(self) -> int:
         self._load()
-        assert self._dimension is not None
+        if self._dimension is None:
+            raise RuntimeError("Embedding model loaded without reporting its output dimension.")
         return self._dimension
 
     @property
     def device(self) -> str:
         self._load()
-        assert self._device is not None
+        if self._device is None:
+            raise RuntimeError("Embedding model loaded without reporting its execution device.")
         return self._device
 
     def embed_documents(self, texts: Sequence[str]) -> np.ndarray:

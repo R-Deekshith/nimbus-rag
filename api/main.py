@@ -3,12 +3,21 @@ from __future__ import annotations
 import hmac
 import importlib.util
 import logging
+from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 
+from api.schemas import (
+    AskRequest,
+    AskResponse,
+    DocumentsResponse,
+    HealthResponse,
+    SyncHistoryResponse,
+    SyncResponse,
+)
 from config.settings import Settings
 from connectors.google_drive import GoogleDriveConnector
 from database.repository import SQLiteRepository
@@ -19,7 +28,6 @@ from processing.document_processor import DocumentProcessor
 from search.vector_store import PersistentVectorStore
 from services.rag_service import RAGService
 from services.sync_service import DriveSyncService
-from api.schemas import AskRequest, AskResponse, HealthResponse, SyncResponse
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +80,7 @@ def create_app(settings: Settings | None = None, *, connector: Any | None = None
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://127.0.0.1:3000", "http://localhost:3000", "http://127.0.0.1:5173", "http://localhost:5173"],
+        allow_origins=list(settings.cors_allowed_origins),
         allow_credentials=False,
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type", "X-API-Key", "X-Restricted-Access-Key"],
@@ -121,6 +129,30 @@ def create_app(settings: Settings | None = None, *, connector: Any | None = None
             warnings.append("API is configured for a non-loopback host without APP_API_KEY authentication.")
         return {"status": "ok" if ready else "degraded", "app": "Nimbus RAG", "components": components, "counts": counts, "warnings": warnings}
 
+    @app.get("/documents", response_model=DocumentsResponse, dependencies=[Depends(require_api_key)])
+    async def documents() -> dict:
+        # Return document metadata only; chunk text and embeddings never leave the backend.
+        visible = []
+        for item in repository.list_documents():
+            visible.append({
+                "file_name": item["file_name"],
+                "source": item["source"],
+                "folder_path": item["folder_path"],
+                "status": item["status"],
+                "page_count": item.get("page_count"),
+                "indexed_at": item.get("indexed_at"),
+                "modified_time": item.get("modified_time"),
+                "web_view_link": item.get("web_view_link"),
+                "is_archived": item["is_archived"],
+                "is_restricted": item["is_restricted"],
+            })
+        return {"documents": visible, "counts": repository.counts()}
+
+    @app.get("/sync-history", response_model=SyncHistoryResponse,
+             dependencies=[Depends(require_api_key)])
+    async def sync_history() -> dict:
+        return {"syncs": repository.list_sync_runs(limit=10)}
+
     @app.post("/sync-drive", response_model=SyncResponse, dependencies=[Depends(require_api_key)])
     async def sync_drive() -> dict:
         if not settings.drive_root_folder_id:
@@ -161,6 +193,12 @@ def create_app(settings: Settings | None = None, *, connector: Any | None = None
         except Exception as exc:
             logger.exception("Question answering failed")
             raise HTTPException(status_code=502, detail=f"Question answering failed: {type(exc).__name__}: {exc}") from exc
+
+    frontend_dist = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+    frontend_index = frontend_dist / "index.html"
+    if frontend_index.is_file():
+        from fastapi.staticfiles import StaticFiles
+        app.mount("/", StaticFiles(directory=str(frontend_dist), html=True), name="frontend")
 
     return app
 

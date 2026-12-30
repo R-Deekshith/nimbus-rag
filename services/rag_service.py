@@ -7,8 +7,6 @@ from collections import Counter, OrderedDict
 from threading import RLock
 from typing import Any
 
-import numpy as np
-
 from config.settings import Settings
 from database.repository import SQLiteRepository
 from embedding.embedder import Embedder
@@ -23,7 +21,7 @@ _STOPWORDS = {
     "to", "we", "what", "when", "where", "which", "who", "why", "with", "would", "you",
     "your", "company", "employee", "employees", "policy", "policies", "document", "documents",
     "day", "available", "information", "current", "tell", "list", "provide", "explain",
-    "delivery", "must", "should", "may", "will", "would", "also", "important", "key", "main", "major",
+    "delivery", "must", "may", "will", "also", "important", "key", "main", "major",
     "overall", "summary", "summarize", "summarise", "overview", "requirement", "requirements",
 }
 
@@ -184,7 +182,7 @@ class RAGService:
     def ask(self, query: str, *, include_restricted: bool = False, top_k: int | None = None) -> dict[str, Any]:
         normalized_query = " ".join(query.split())
         cache_key = hashlib.sha256(
-            f"{self._index_generation}|{include_restricted}|{top_k}|{normalized_query.lower()}".encode("utf-8")
+            f"{self._index_generation}|{include_restricted}|{top_k}|{normalized_query.lower()}".encode()
         ).hexdigest()
         cached = self.cache.get(cache_key)
         if cached is not None:

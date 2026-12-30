@@ -7,11 +7,15 @@ import fitz
 import pytest
 from docx import Document
 
-from models import DocumentProcessingError, PasswordProtectedPDFError, ExtractionResult, ExtractedPage
+from models import (
+    DocumentProcessingError,
+    ExtractedPage,
+    ExtractionResult,
+    PasswordProtectedPDFError,
+)
 from processing.chunker import TextChunker
 from processing.document_processor import DocumentProcessor
 from processing.text_processor import TextProcessor
-
 
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / "sample_data" / "nimbus_sample_data.zip"
@@ -78,7 +82,7 @@ def test_nimbus_sample_archive_integrity_and_readme():
     with zipfile.ZipFile(ARCHIVE) as archive:
         assert archive.testzip() is None
         names = archive.namelist()
-        assert any(name.endswith("README.txt") or name.endswith("README.md") for name in names)
+        assert any(name.endswith(("README.txt", "README.md")) for name in names)
         assert any("sync_changes/INSTRUCTIONS.txt" in name for name in names)
         assert any("Edge_Cases/Vendor_Agreement_Scanned.pdf" in name for name in names)
 

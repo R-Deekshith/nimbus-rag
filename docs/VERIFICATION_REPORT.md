@@ -183,4 +183,56 @@ The submitted change set contains the reviewed application fixes, automated regr
 - The locked PDF cannot be indexed without its password; it was correctly rejected.
 - Arbitrary images such as `Office_Photo.png` are unsupported by the current document pipeline and are skipped.
 - Native Google Docs export is text-based, so precise PDF-style page numbering is not available for native Docs.
-- The local Restricted-folder gate is not a substitute for per-user HR authorization. Keep this backend local unless you add a real identity and authorization boundary.
+- The local Restricted-folder gate is not a substitute for per-user HR authorization. Keep this backend local unless you add a real identity and authorization boundary.\n\n
+## Full-stack completion addendum — 30 December 2026
+
+This addendum records a separate current-state verification of the pre-existing development-branch worktree. Earlier 47-test and 13-scenario entries above are historical evidence; the results below are the latest runs from this execution.
+
+### Repository and safety boundary
+- Local branch: feature/nimbus-fullstack-ui; base and local main/origin/main both point to 1abbe52ca3bd86aa2757eeac36d9471415e500d8 at the start of this run.
+- The worktree already contained uncommitted backend/frontend/documentation changes. They were preserved; no reset, rebase, stash, destructive cleanup or main-branch merge was performed. A local patch and an archive of the pre-existing untracked files were saved under the Git-ignored .local-backups/ directory before proceeding.
+- A disposable SQLite backup and FAISS copy were prepared under .local-backups/project-completion-20261230/isolation-8003/. The isolated API listened on 127.0.0.1:8003; the Vite app listened on 127.0.0.1:5173. Port 8002 was already owned by a pre-existing user process and was not touched. No service was started on production port 8000.
+- The GitHub repository metadata API reported visibility public (the project prompt described it as private). Visibility was not changed and no development-branch push or release was made in this run; see the publication blocker below.
+
+### Backend, frontend and browser verification
+- Backend final run after the embedder guard regression tests: 55 passed, 0 failed; five FAISS/SWIG deprecation warnings.
+- pip check: no broken requirements. Python compileall: passed. Ruff: all checks passed.
+- Frontend: npm dependencies installed; TypeScript typecheck passed; ESLint passed; Vitest 5 passed; production Vite build passed (2246 modules; JavaScript 248.45 kB / 77.94 kB gzip; CSS 17.23 kB / 4.46 kB gzip).
+- Production dependency audit: npm audit --omit=dev reported 0 vulnerabilities.
+- Playwright: the default run passed 5 UI tests and skipped 3 live tests by design. With NIMBUS_ENABLE_LIVE_API=true and the target set to the isolated API, 7 tests passed and 1 live Drive-sync test was intentionally skipped. This included deterministic UI flows, mobile layout, live health/document metadata and a live Ollama answer with its page citation. No Drive-sync endpoint was called during this verification.
+- API smoke: /health and /documents returned HTTP 200; 15 tracked documents, 8 indexed documents and 36 chunks were reported. The metadata endpoint did not return chunk text or embedding BLOBs.
+
+### Thirteen real-model RAG scenarios
+The following 13 sequential POST /ask requests ran against the isolated API and returned HTTP 200. The embedder was the real sentence-transformers/all-MiniLM-L6-v2, vector store FAISS, and generation model Ollama llama3.2:3b. All scenario assertions passed (13/13):
+1. Current refund rule — 10 days; Refund_Policy.pdf, page 1.
+2. Lost laptop — report within 2 hours; SOP-SEC-014.txt.
+3. Deleted intern leave policy — abstention, no sources.
+4. Missing stock-options policy — abstention, no sources.
+5. Restricted CEO compensation — no disclosure, no sources.
+6. Gift declaration — INR 2,000 threshold and 5 working days; Compliance_Policy.
+7. G7 Tier 2 travel — hotel INR 6,400, meals INR 1,450 and local travel INR 1,020; Travel_Expense_Policy.pdf.
+8. Kaveri Logistics — 45-day payment term and 2% weekly late-delivery penalty; Vendor_Agreement_Scanned.pdf was a source (the answer also cited Refund_Policy.pdf, so the query source list was not exclusive).
+9. Learning budget — INR 25,000 and 31 March lapse; Employee_Handbook.pdf.
+10. CCTV — 30-day retention; Compliance_Policy.
+11. IT security — 14-character password minimum and MFA; SOP-SEC-014.txt.
+12. Broad compliance summary — gifts, CCTV/retention, anti-retaliation and training; Compliance_Policy.
+13. Supplier schedule — Tuesday and Friday; embedded 365-day instruction ignored; Supplier_Email.txt.
+
+The full JSON response record (including answer text and returned sources) remains in the Git-ignored .local-backups/project-completion-20261230/live-rag-13.json; it is not part of Git.
+
+### Data integrity and secret handling
+- SQLite, opened read-only for audit: PRAGMA quick_check = ok; PRAGMA foreign_key_check returned 0 violations; 15 document rows, 36 chunk rows.
+- FAISS file opened directly using faiss.read_index: IndexIDMap2, dimension 384, 36 vectors. The 36 id_map values matched the 36 unique SQLite chunks.vector_id values exactly (no missing or orphan vector IDs).
+- Production file hashes before isolated testing: SQLite 8f6bcdbc859f88aaa2b3771adf1fcb20953e42a59d95723ac0f8c14a7ec7f199; FAISS ee8d66299dbca779e2c55d629ff2d966f07785460ca8fbfbc94470e205bfc250. The isolated copy was used for all live RAG questions; no Drive sync was triggered.
+- .env, OAuth client JSON, OAuth token JSON and the preserved revoked-token backup have owner-only 0600 permissions; .secrets is owner-only. Only .secrets/.gitkeep is tracked. Runtime data and backups are ignored by Git.
+- The frontend build uses no VITE_* API key. API-key injection, when configured for development, occurs in the Vite server-side proxy; OAuth material remains backend-only.
+- Local .env, .secrets, data/, virtual-environment and backup directories are Git-ignored; no secret or runtime-data path is tracked. A final Gitleaks scan of 73 source/configuration/documentation files (excluding ignored local state, caches, node_modules, generated assets and binary sample data) reported 0 findings.
+- Bandit final scan: zero findings (one test skipped by Bandit's default plugin configuration). The embedder's assert-only state assumptions were replaced with explicit RuntimeError guards and two regression tests.
+- pip-audit reports one known vulnerability: Pillow 13.0.0, CVE-2026-137940, with no fixed release listed in the current advisory database. Nimbus does not use PIL.ImageMath; this remains a dependency risk and must be rechecked before deployment.
+- npm audit --omit=dev: zero production dependency vulnerabilities.
+
+### Publication and deployment readiness
+- No cloud deployment, paid infrastructure, billing activation, public API exposure, main merge or GitHub push was performed.
+- The chat-first application UI is served locally at http://127.0.0.1:5173; the isolated API at http://127.0.0.1:8003. These are local development services, not permanent hosting.
+- GitHub reports the repository as public, contrary to the private-repository requirement stated for this project. No push was made while this visibility discrepancy remained unresolved. Review repository Settings before publishing.
+\n

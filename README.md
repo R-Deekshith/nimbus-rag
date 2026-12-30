@@ -4,11 +4,13 @@
 **Organization named in the assignment:** Highwatch AI
 **Project:** Nimbus RAG
 
-Nimbus RAG is a local, single-operator document question-answering backend. It connects to a selected Google Drive folder, downloads supported documents, extracts and normalizes content, creates page/section-aware chunks, generates local embeddings, persists metadata and vectors, and answers questions using retrieved evidence through a configurable local Ollama model.
+Nimbus RAG is a local, single-operator document question-answering application with a React/TypeScript web UI and a FastAPI backend. It connects to a selected Google Drive folder, downloads supported documents, extracts and normalizes content, creates page/section-aware chunks, generates local embeddings, persists metadata and vectors, and answers questions using retrieved evidence through a configurable local Ollama model.
+
+The React web application is deliberately chat-first: ask a question on the main screen and inspect its source citations. Compact navigation provides the document list, guarded Drive synchronization and service settings. Counts and responses come from the API, not hard-coded demo content.
 
 The Google Drive connector is a real Google Drive API client. The repository also includes a separate local sample-data connector for offline parser and pipeline tests. **The local connector is not a mock of the Google Drive API and is never used by `POST /sync-drive`.**
 
-> **Final target-Mac verification (30 December 2026):** The live Drive change-detection and post-OAuth read-only validation syncs are complete. The RAG fixes were verified against an isolated byte-for-byte copy of the current SQLite/FAISS data using the installed MiniLM embedder, persistent FAISS backend and Ollama `llama3.2:3b`: **13/13 live scenarios passed**. The full offline automated suite reports **47 passed, 0 failed, 0 skipped**. `pip check`, Python compilation, OAuth-scope and secret-permission checks passed. The production SQLite and FAISS hashes were identical before and after the test run. See [the verification report](docs/VERIFICATION_REPORT.md) for failure root causes, sample results and limitations.
+> **Latest target-Mac full-stack verification (30 December 2026):** The backend suite passes **55/55 tests**; frontend typecheck, ESLint, **5/5 component tests**, production build and production-dependency audit pass. Playwright passes **5/5** default UI tests; with live API checks explicitly enabled against a disposable data copy, it passes **7 tests with 1 live Drive-sync test skipped**. The real MiniLM + FAISS + Ollama RAG audit passes **13/13 scenarios** on an isolated SQLite/FAISS snapshot. SQLite integrity, foreign keys and FAISS/SQLite vector-ID parity pass; production data hashes remain unchanged. pip check, Ruff, Python compilation and Bandit pass (0 findings). pip-audit reports one open Pillow advisory (CVE-2026-137940; no pip fix version is listed). No Drive sync, public deployment, main merge or GitHub push was performed. See the [verification report](docs/VERIFICATION_REPORT.md) for the evidence and remaining boundaries.
 
 ## 1. Features
 
@@ -29,6 +31,7 @@ The Google Drive connector is a real Google Drive API client. The repository als
 - Source filenames, page/section references and citation-aligned source lists; unrelated retrieved candidates are not returned as cited sources.
 - Prompt-injection defense: retrieved text is treated as untrusted evidence, and AI-directed instruction lines are removed from model context while preserving preceding factual text.
 - In-memory query cache invalidated after synchronization.
+- React + TypeScript + Vite chat-first UI with cited answers, session-only conversation history, compact live service statistics, document metadata, guarded Drive sync/history and settings.
 - Per-document failure isolation and sync reports.
 
 ## 2. Architecture
@@ -75,6 +78,10 @@ On Apple Silicon, the embedder selects PyTorch MPS automatically when available;
 
 ```text
 nimbus-rag/
+├── frontend/                  # React + TypeScript + Vite user interface
+│   ├── src/                    # Dashboard, chat, knowledge base, sync and settings
+│   ├── e2e/                    # Playwright browser tests
+│   └── package.json            # Exact pinned frontend dependencies
 ├── api/
 │   ├── main.py                 # FastAPI app factory and endpoints
 │   └── schemas.py              # Pydantic request/response schemas
@@ -119,6 +126,7 @@ nimbus-rag/
 
 - macOS (Apple Silicon or Intel) or another supported Python environment.
 - Python **3.12** recommended for the assignment target.
+- Node.js **22.12+** and npm for the React frontend (tested with Node 24.22.2 and npm 11.19.1).
 - Git is optional; no repository operation is required to run this project.
 - Tesseract OCR for scanned PDFs. On macOS:
   ```bash
@@ -165,14 +173,15 @@ This uses `APP_HOST` and `APP_PORT` from `.env`. For auto-reload during developm
 uvicorn main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Open the interactive API documentation at `http://127.0.0.1:8000/docs` and health information at `http://127.0.0.1:8000/health`.
+Open the web application at `http://127.0.0.1:5173`. API documentation is at `http://127.0.0.1:8000/docs` and health information is at `http://127.0.0.1:8000/health`.
 
 ### Important environment variables
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `APP_HOST` / `APP_PORT` | `127.0.0.1` / `8000` | API bind address and port |
-| `APP_API_KEY` | blank | Optional API-wide `X-API-Key` protection; configure before exposing the API beyond localhost |
+| `APP_API_KEY` | blank | Optional API-wide `X-API-Key` protection; required (32+ characters) for non-loopback binding |
+| `CORS_ALLOWED_ORIGINS` | localhost dev origins | Explicit comma-separated HTTP(S) origin allow-list; wildcard origins are rejected |
 | `GOOGLE_DRIVE_ROOT_FOLDER_ID` | blank | ID of the `Nimbus_RAG_Test` Drive folder |
 | `GOOGLE_OAUTH_CLIENT_SECRETS_FILE` | `.secrets/client_secret.json` | OAuth Desktop Client JSON |
 | `GOOGLE_OAUTH_TOKEN_FILE` | `.secrets/token.json` | Persisted local OAuth token |
@@ -190,7 +199,31 @@ Open the interactive API documentation at `http://127.0.0.1:8000/docs` and healt
 | `RESTRICTED_ACCESS_API_KEY` | blank | Separate key required for restricted retrieval |
 | `QUERY_CACHE_TTL_SECONDS` | `60` | In-memory answer cache duration |
 
-## 6. Google Cloud and Google Drive setup
+## 6. Run the web application
+
+The repository includes a real React + TypeScript + Vite frontend in frontend/. Start the FastAPI service in one terminal:
+
+```bash
+source .venv/bin/activate
+python main.py
+```
+
+In a second terminal:
+
+```bash
+cd frontend
+npm ci
+cp .env.example .env.local
+npm run dev
+```
+
+Open http://127.0.0.1:5173. Vite proxies the API routes to FastAPI. Set NIMBUS_API_TARGET in frontend/.env.local to select another local API. If APP_API_KEY is set in the root .env, the Vite proxy reads it server-side and adds X-API-Key to upstream requests. Never put a key in a VITE_ variable because those values are exposed to browser code.
+
+See the [Frontend guide](docs/FRONTEND.md) and [API reference](docs/API.md) for details.
+
+Static local option: run cd frontend && npm ci && npm run build; FastAPI serves frontend/dist at / when present. This convenience is for a loopback install without APP_API_KEY. When API-key protection is enabled, use the Vite server-side proxy or a secured backend-for-frontend; do not embed the key in the browser.
+
+## 7. Google Cloud and Google Drive setup
 
 ### OAuth (recommended for a personal Drive)
 
@@ -225,7 +258,7 @@ This is a **single-operator local prototype**. Google Drive content is fetched u
 
 The folder named `Restricted` is excluded by default. To opt into indexing it, configure **both** `INDEX_RESTRICTED=true` and a strong, separate `RESTRICTED_ACCESS_API_KEY`. Restricted questions must set `include_restricted: true` and send `X-Restricted-Access-Key`. Without both settings, the Restricted folder is kept out of active retrieval. This is an application-level single-operator gate, not enterprise authorization.
 
-## 7. API usage
+## 8. API usage
 
 ### Health
 
@@ -240,10 +273,14 @@ The response shows SQLite, vector backend/counts, embedding configuration, Ollam
 ```bash
 curl -X POST http://127.0.0.1:8000/sync-drive \
   -H 'Content-Type: application/json' \
-  -H 'X-API-Key: YOUR_APP_API_KEY'
+  -H "X-API-Key: $APP_API_KEY"
 ```
 
 Omit the `X-API-Key` header when `APP_API_KEY` is blank. The endpoint returns discovered/added/updated/renamed/deleted/promoted/skipped file counts, processing failures, chunk counts and per-file details. A failed document does not abort processing of the other files; a listing/authentication failure fails the whole sync rather than treating an incomplete listing as proof of deletion.
+
+### Document inventory and sync history
+
+GET /documents returns tracked document metadata, index status and aggregate counts. It does not return chunk text or vectors; restricted document names are omitted. GET /sync-history returns up to 10 recent sync runs without contacting Google Drive. Both routes use the configured API-key guard.
 
 ### Ask a question
 
@@ -256,7 +293,7 @@ curl -X POST http://127.0.0.1:8000/ask \
 Optional API-key header:
 
 ```bash
--H 'X-API-Key: YOUR_APP_API_KEY'
+-H "X-API-Key: $APP_API_KEY"
 ```
 
 Example response shape (illustrative values; document facts are from the Nimbus fixtures, but a real answer is generated by the configured Ollama model at runtime):
@@ -300,11 +337,11 @@ Restricted query example:
 ```bash
 curl -X POST http://127.0.0.1:8000/ask \
   -H 'Content-Type: application/json' \
-  -H 'X-Restricted-Access-Key: YOUR_RESTRICTED_ACCESS_KEY' \
+  -H "X-Restricted-Access-Key: $RESTRICTED_ACCESS_API_KEY" \
   -d '{"query":"What compensation details are indexed?","include_restricted":true}'
 ```
 
-## 8. Nimbus sample dataset workflow
+## 9. Nimbus sample dataset workflow
 
 The instructor-provided archive is preserved at `sample_data/nimbus_sample_data.zip`. Its complete file inventory and edge-case observations are recorded in [the dataset audit](docs/NIMBUS_DATASET_AUDIT.md).
 
@@ -339,7 +376,7 @@ Perform these changes after one successful initial live sync:
 
 The automated test `test_nimbus_readme_second_sync_edit_rename_delete` simulates these three changes with a connector that preserves Drive file IDs. It is a mocked regression test, **not** a live Google Drive test. The real change-detection sync completed on 30 December 2026: HTTP 200, sync ID `920c5988427143999601401c1f02214d`, one file updated, one renamed, one removed, and three known edge-case failures isolated. After the OAuth token was rotated to `drive.readonly`, a further read-only validation sync also returned HTTP 200 (sync ID `3b1a75d3517e40bf8ea1f501e892ab29`; 15 discovered; 0 added/updated/renamed/deleted; 4 skipped; 3 processing failures; 0 chunks created). See [the verification report](docs/VERIFICATION_REPORT.md).
 
-## 9. Edge-case behavior
+## 10. Edge-case behavior
 
 | Fixture | Expected handling |
 |---|---|
@@ -356,10 +393,18 @@ The automated test `test_nimbus_readme_second_sync_edit_rename_delete` simulates
 
 One document's parsing or embedding failure is reported in the sync details and does not terminate the rest of the pipeline. A changed document that fails processing has its old active chunks removed so stale content is not served as current.
 
-## 10. Run tests
+## 11. Run tests
 
 ```bash
 pytest -q
+
+cd frontend
+npm ci
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm run test:e2e
 ```
 
 Optional coverage report:
@@ -369,9 +414,9 @@ pytest --cov=api --cov=connectors --cov=database --cov=embedding \
   --cov=processing --cov=search --cov=services --cov-report=term-missing
 ```
 
-The final target-Mac automated regression run collected **47 tests** and completed with **47 passed, 0 failed, 0 skipped**, plus 5 SWIG/FAISS deprecation warnings (`pytest -q`; 2.30 seconds). Most automated tests use deterministic `FakeEmbedder` and `FakeLLM` doubles for repeatability; these are mocked unit/integration tests, not real-model evaluations. Separately, the recorded live `POST /ask` audit passed **13/13 scenarios** using the real SentenceTransformers `all-MiniLM-L6-v2` embedder, a FAISS snapshot and Ollama `llama3.2:3b`. That live audit covers positive answers, clean abstentions, restricted-content exclusion, source attribution, answer completeness and supplier prompt-injection resistance. `pip check` and `compileall` passed. See [Verification report](docs/VERIFICATION_REPORT.md).
+The latest target-Mac backend regression run collected **55 tests** and completed with **55 passed, 0 failed**, plus five FAISS/SWIG deprecation warnings. The React frontend passed TypeScript, ESLint, 5 component tests, production build and npm audit --omit=dev (0 production vulnerabilities). The default Playwright run passed 5 UI tests and skipped 3 opt-in live tests; when explicitly pointed to the disposable API, 7 tests passed and the live Google Drive sync test was intentionally skipped. The separate real-model /ask audit passed **13/13 scenarios** using MiniLM, FAISS and Ollama llama3.2:3b on an isolated dataset. pip check, Ruff, compileall and Bandit (0 findings) passed. pip-audit reports one unresolved Pillow advisory; see [deployment readiness](docs/DEPLOYMENT.md). See [Verification report](docs/VERIFICATION_REPORT.md).
 
-## 11. Evaluation coverage and limitations
+## 12. Evaluation coverage and limitations
 
 The assignment's requirements and implementation/test status are tracked in [Requirements traceability](docs/REQUIREMENTS_TRACEABILITY.md), the [Evaluation checklist](docs/EVALUATION_CHECKLIST.md) and [Verification report](docs/VERIFICATION_REPORT.md).
 
@@ -387,10 +432,11 @@ Known limitations:
 - The folder-based Restricted gate is an explicit local access-control layer, not an enterprise HR authorization system.
 - The sync implementation performs recursive folder listings on each full sync and compares metadata/content fingerprints. It does not yet use the Google Drive Changes API token feed.
 - OCR is for PDF pages. Arbitrary images such as `Office_Photo.png` are deliberately skipped.
-- Docker and cloud deployment are not included because they are optional assignment items and the target is a low-cost native macOS run.
+- Docker and cloud deployment are not included because the target is a low-cost native macOS run. Review [deployment readiness](docs/DEPLOYMENT.md) before exposing this single-operator app outside localhost.
+- The dependency audit on 30 December 2026 reports one outstanding Pillow CVE-2026-137940 for the installed Pillow 13.0.0; no patched pip release is listed by the current advisory. The issue affects Pillow ImageMath integer division/modulo for a crafted mode-I image; Nimbus OCR uses Pillow to open rendered PDF images but does not call ImageMath. Treat this as an open dependency risk and recheck before public deployment ([GitHub advisory](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)).
 
-## 12. Submission notes
+## 13. Submission notes
 
-The project contains the source code, dependency file, environment template, README, automated tests, instructor sample ZIP, architecture diagram, dataset audit, sample queries and verification report. The generated ZIP should exclude `.env`, OAuth secrets, local model data, SQLite databases and vector-index files.
+The project contains the FastAPI backend, React/TypeScript/Vite frontend, dependency locks, environment templates, README, automated/browser tests, instructor sample ZIP, architecture diagram, frontend/API/deployment guides, dataset audit, sample queries and verification report. The generated ZIP should exclude `.env`, OAuth secrets, local model data, SQLite databases and vector-index files.
 
 GitHub publication is tracked separately in the verification report. The GitHub API reported this repository as **public** at the time of the final documentation audit; the assignment does not prescribe repository visibility. Confirm the intended audience and switch it to private in GitHub Settings if public access is not intended. No deployment or paid resource was created. Docker and deployment remain optional and are not claimed as completed.

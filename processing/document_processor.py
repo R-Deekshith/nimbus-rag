@@ -5,7 +5,12 @@ from pathlib import Path
 
 from docx import Document
 
-from models import DocumentProcessingError, ExtractionResult, ExtractedPage, UnsupportedDocumentError
+from models import (
+    DocumentProcessingError,
+    ExtractedPage,
+    ExtractionResult,
+    UnsupportedDocumentError,
+)
 from processing.pdf_processor import PDFProcessor
 from processing.text_processor import TextProcessor
 

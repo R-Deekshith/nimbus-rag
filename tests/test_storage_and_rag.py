@@ -1,14 +1,13 @@
 from __future__ import annotations
 
 from database.repository import SQLiteRepository
-from embedding.embedder import SentenceTransformerEmbedder
 from llm.ollama_client import SYSTEM_PROMPT
+from models import DriveFile
 from processing.chunker import TextChunker
 from processing.document_processor import DocumentProcessor
 from search.vector_store import PersistentVectorStore
 from services.rag_service import RAGService
 from services.sync_service import DriveSyncService
-from models import DriveFile
 from tests.helpers import FakeEmbedder, FakeLLM
 
 

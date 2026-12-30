@@ -62,3 +62,41 @@ class HealthResponse(BaseModel):
     components: dict
     counts: dict
     warnings: list[str] = Field(default_factory=list)
+
+
+class DocumentListItem(BaseModel):
+    file_name: str
+    source: str
+    folder_path: str = ""
+    status: str
+    page_count: int | None = None
+    indexed_at: str | None = None
+    modified_time: str | None = None
+    web_view_link: str | None = None
+    is_archived: bool = False
+    is_restricted: bool = False
+
+
+class DocumentsResponse(BaseModel):
+    documents: list[DocumentListItem]
+    counts: dict
+
+
+class SyncHistoryItem(BaseModel):
+    sync_id: str
+    started_at: str
+    finished_at: str | None = None
+    status: str
+    source: str | None = None
+    files_discovered: int = 0
+    files_added: int = 0
+    files_updated: int = 0
+    files_renamed: int = 0
+    files_deleted: int = 0
+    files_skipped: int = 0
+    processing_failures: int = 0
+    chunks_created: int = 0
+
+
+class SyncHistoryResponse(BaseModel):
+    syncs: list[SyncHistoryItem]

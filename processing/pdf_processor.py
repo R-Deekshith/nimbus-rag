@@ -4,7 +4,12 @@ from io import BytesIO
 
 import pymupdf as fitz
 
-from models import DocumentProcessingError, ExtractionResult, ExtractedPage, PasswordProtectedPDFError
+from models import (
+    DocumentProcessingError,
+    ExtractedPage,
+    ExtractionResult,
+    PasswordProtectedPDFError,
+)
 from processing.text_processor import TextProcessor
 
 

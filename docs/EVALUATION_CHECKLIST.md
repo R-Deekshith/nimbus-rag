@@ -70,7 +70,7 @@ Status meanings:
 - [x] No obvious API-key/private-key patterns found in source/document files.
 - [x] API remains bound to loopback; no public deployment.
 - [x] README, architecture, traceability, sample questions and verification report are present; the five submission-facing documents are reconciled in the final documentation commit.
-- [x] Automated test suite — **47 passed, 0 failed, 0 skipped; 5 deprecation warnings**.
+- [x] Automated test suite — **55 passed, 0 failed; 5 FAISS/SWIG deprecation warnings** (latest target-Mac run, 30 December 2026).
 - [x] `pip check` — no broken requirements.
 - [x] Python `compileall` — passed.
 - [x] GitHub repository and `main` branch — `https://github.com/R-Deekshith/nimbus-rag`; final commit and remote file tree verified. Repository visibility/settings were not changed.
@@ -79,4 +79,18 @@ Status meanings:
 
 ## Remaining boundaries
 
-The assignment source is the Slack PDF `AI_Platform_Engineer_RAG_Assignment (1).pdf` in `#ai-for-interdisciplinary-applications`. Docker and cloud deployment remain optional. This is a single-operator local prototype, not a multi-tenant service. Do not expose it beyond loopback without adding identity and authorization controls.
+The assignment source is the Slack PDF `AI_Platform_Engineer_RAG_Assignment (1).pdf` in `#ai-for-interdisciplinary-applications`. Docker and cloud deployment remain optional. This is a single-operator local prototype, not a multi-tenant service. Do not expose it beyond loopback without adding identity and authorization controls.\n\n
+## Full-stack frontend completion — 30 December 2026
+
+- [x] React + TypeScript + Vite application — dashboard, chat, source references, knowledge-base metadata, guarded sync flow, settings.
+- [x] API integration — /health, /ask, /sync-drive, /documents, /sync-history; server-side API-key injection is not exposed to browser code.
+- [x] Frontend typecheck, lint, component tests and production build — passed.
+- [x] Playwright — default run 5 passed, 3 live tests skipped by design; explicit isolated-API run 7 passed, 1 live Drive-sync test skipped.
+- [x] Current backend suite after final guard-test edit — 55 passed, 0 failed.
+- [x] Current live RAG audit — 13/13 scenarios passed against copied SQLite/FAISS data and real MiniLM/Ollama.
+- [x] SQLite integrity, foreign keys and exact FAISS/SQLite vector-ID parity — passed.
+- [x] Gitleaks source-submission scan — 73 files scanned, 0 findings.
+- [x] Live Google Drive synchronization in this execution — intentionally not run; no /sync-drive request was sent.
+- [ ] GitHub development-branch push — held because GitHub reports the repository as public, although the task described it as private. No merge to main.
+- [ ] Python dependency vulnerability scan — one known Pillow CVE-2026-137940 remains open; pip-audit reports no fixed release.
+\n

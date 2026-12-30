@@ -2,11 +2,10 @@ from __future__ import annotations
 
 import hashlib
 import logging
-import time
 import uuid
-from threading import Lock
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import PurePosixPath
+from threading import Lock
 from typing import Any
 
 import numpy as np
@@ -40,7 +39,7 @@ class DriveSyncService:
 
     @staticmethod
     def _now() -> str:
-        return datetime.now(timezone.utc).isoformat()
+        return datetime.now(UTC).isoformat()
 
     @staticmethod
     def _checksum(data: bytes) -> str:
@@ -313,7 +312,7 @@ class DriveSyncService:
                     report["files_promoted"] += 1
                     report["chunks_created"] += chunk_count
                     report["details"].append({"file": file.name, "action": "promoted_duplicate", "chunks": chunk_count})
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001 - isolate per-file promotion errors and continue the sync.
                     old_ids = self.repository.clear_document_chunks(doc_id)
                     self.vector_store.remove(old_ids)
                     self.repository.upsert_document(self._document_record(

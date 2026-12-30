@@ -6,8 +6,12 @@ import types
 import pytest
 
 from config.settings import Settings
-from connectors.google_drive import GoogleDriveConnector, GOOGLE_FOLDER_MIME, GOOGLE_DOC_MIME
-from models import DriveAuthError, DrivePermissionError, DriveFile
+from connectors.google_drive import (
+    GOOGLE_DOC_MIME,
+    GOOGLE_FOLDER_MIME,
+    GoogleDriveConnector,
+)
+from models import DriveAuthError, DriveFile, DrivePermissionError
 
 
 class Request:
@@ -111,7 +115,7 @@ def test_missing_google_dependencies_are_reported_as_auth_setup_error(monkeypatc
     original_import = builtins.__import__
 
     def import_without_google(name, *args, **kwargs):
-        if name.startswith("google") or name.startswith("googleapiclient"):
+        if name.startswith(("google", "googleapiclient")):
             raise ImportError("Google client dependencies intentionally unavailable in this test")
         return original_import(name, *args, **kwargs)
 
