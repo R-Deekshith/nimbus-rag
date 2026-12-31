@@ -41,6 +41,7 @@ def _authorized(provided: str | None, expected: str | None) -> bool:
 def create_app(settings: Settings | None = None, *, connector: Any | None = None,
                embedder: Any | None = None, llm: Any | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
+    settings.validate()
     settings.prepare_directories()
     repository = SQLiteRepository(settings.sqlite_path)
     vector_store = PersistentVectorStore(settings.faiss_index_path, settings.embedding_dimension)

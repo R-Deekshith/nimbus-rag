@@ -125,3 +125,15 @@ def test_metadata_endpoints_require_the_configured_api_key(settings):
     headers = {"X-API-Key": "metadata-test-key"}
     assert client.get("/documents", headers=headers).status_code == 200
     assert client.get("/sync-history", headers=headers).status_code == 200
+
+
+def test_create_app_enforces_security_configuration_before_startup(settings):
+    import pytest
+
+    unsafe = replace(settings, app_host="0.0.0.0", app_api_key=None)
+    with pytest.raises(ValueError, match="APP_API_KEY"):
+        create_app(unsafe, connector=OneFileConnector(), embedder=FakeEmbedder(), llm=FakeLLM())
+
+    invalid_cors = replace(settings, cors_allowed_origins=("*",))
+    with pytest.raises(ValueError, match="CORS_ALLOWED_ORIGINS"):
+        create_app(invalid_cors, connector=OneFileConnector(), embedder=FakeEmbedder(), llm=FakeLLM())
