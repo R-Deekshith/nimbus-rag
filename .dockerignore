@@ -25,3 +25,6 @@ tests
 sample_data
 docs
 *.md
+
+# Ignore the untracked assignment/reference PDF in the working directory.
+RAG_Key_Concepts.pdf

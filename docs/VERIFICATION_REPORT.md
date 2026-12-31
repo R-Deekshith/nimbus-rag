@@ -1,6 +1,6 @@
 # Nimbus RAG — Verification Report
 
-**Verification date:** 30 December 2026
+**Verification date:** 31 December 2026
 
 > Historical sections below preserve previous audit snapshots. The final addendum at the bottom is the current source of truth and overrides older commit, test-count, security-exception and release-status statements.
 **Target:** Deekshiths-MacBook-Pro.local (Apple Silicon, macOS)
@@ -519,3 +519,33 @@ This section is the latest and authoritative close-out record; it supersedes the
 - Backend Debian CRITICAL/HIGH risk: **PENDING USER DECISION** or supported package/base remediation and fresh validation. The user has not accepted the residual risk.
 - PR #1 remains Draft. Do not mark ready or merge, and do not create a version tag or formal GitHub Release.
 - Recording: **NOT READY as a release-submission recording** while those release gates are outstanding. A local technical preview is available at `http://127.0.0.1:5185`; it uses only the disposable sample corpus and has no Google Drive authorization. No video was recorded or fabricated.
+
+
+## Final execution addendum — Wolfi backend migration (31 December 2026)
+
+This is the latest backend-container verification and supersedes the Debian 13.8 Trivy status in the earlier 30 December addenda. The earlier scan tables remain as historical evidence for the retired Debian image.
+
+### Exact Dockerfile and image
+
+- Replaced the backend Debian Trixie base with the digest-pinned Chainguard Wolfi base cgr.dev/chainguard/wolfi-base@sha256:dc17cfca41dcfd5aad6efab3e3c74708112ceef2f53f08fb09c9e5db8cb55127.
+- Installed version-pinned Python 3.12.16, Tesseract 5.5.2, English tessdata, libgomp and CA certificates. Bootstrapped pip 26.3.1 from the pinned Wolfi wheel, then removed that bootstrap package. Existing Python production/bootstrap lock files and --require-hashes installation are retained.
+- Created a real nimbus system account with UID/GID 999. The application image runs as nimbus, not root.
+- Dockerfile built successfully from the repository's actual Dockerfile as image nimbus-rag-backend:project-dockerfile-test, ID sha256:dd920a0fba8ec1789a9b8cfa3a7e2fcf4ad6b228f8e9331954896a8585f9ee3b, Linux arm64.
+- .dockerignore now explicitly excludes the untracked working-directory reference PDF RAG_Key_Concepts.pdf; that file was not staged, deleted or included in the build context. The filtered context also excluded credentials, .env files, Git metadata, local runtime data, model caches, tests, sample data and docs.
+
+### Trivy and runtime security
+
+- Current Trivy database scan of the exact repository-built image: unfiltered CRITICAL/HIGH output contains one HIGH CVE-2025-47273 setuptools record with status fixed and fixed version 78.1.1. The detected 70.3.0 record is stale/fixed metadata; setuptools.__version__ in the actual runtime is 84.2.1.
+- A second Trivy scan using --ignore-status fixed returned zero actionable CRITICAL/HIGH findings in both the Wolfi OS and Python package targets. The raw result is not described as zero findings; the fixed metadata record is disclosed.
+- The exact repository-built image passed runtime inspection as user nimbus; Python 3.12.16, SQLite 3.55.0, OpenSSL 4.0.5 and setuptools 84.2.1 were verified. pip check passed. PyTorch CPU, NumPy, FAISS, PyMuPDF, FastAPI and scikit-learn imported. Tesseract 5.5.2 and English language data were present.
+- The image was run with read_only=true, cap_drop=ALL, no-new-privileges and a bounded /tmp tmpfs. Docker health became healthy. The isolated volume restored 16 document records, 9 indexed records and 44 FAISS vectors.
+- Exact-tag authenticated API checks: unauthenticated /documents = 401; authenticated /documents and /sync-history = 200. Kaveri Logistics question = 200 with the 45-day payment term and 2% weekly late-delivery penalty sourced to the scanned Vendor_Agreement_Scanned.pdf, page 1. Restricted compensation abstained by default with no sources; explicit restricted-content access returned 403.
+- The exact repository-built image OCR-processed the actual scanned vendor agreement under the non-root/read-only/capability-restricted runtime. Method was pymupdf+tesseract-ocr; it extracted “Kaveri Logistics” and “45 days”. Result: PASS.
+
+### Isolation and remaining gates
+
+- The API smoke test used a separate disposable copy of the clean-clone SQLite/FAISS volume and a read-only embedding-model cache. OAuth credentials were intentionally absent; /health correctly reported degraded with Google Drive sync unavailable. No Google Drive sync was run and no source Drive files were changed.
+- The existing Compose deployment containers were not restarted or replaced with the Wolfi image.
+- Current backend image OS/Python CRITICAL/HIGH findings are resolved for the current build according to the fresh actionable Trivy scan. The previous Debian scan counts remain in this report only as historical data for the retired image.
+- Real Google Drive UI add/update/rename/delete acceptance remains BLOCKED pending a user-designated disposable Drive test folder and any required interactive OAuth/MFA. Earlier no-op/idempotent syncs and mocked UI tests do not satisfy this gate.
+- Independent PR review and required CI/check results remain outstanding. PR #1 remains Draft on feature/nimbus-fullstack-ui; main is unchanged. No merge, tag or GitHub Release was created.

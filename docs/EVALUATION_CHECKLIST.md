@@ -155,3 +155,18 @@ Docker data is separate from the native Mac data directory. Live UI tests did no
 - [ ] Residual Debian backend image risk — PENDING USER DECISION or supported security remediation. No acceptance is assumed.
 - [ ] PR review/merge, main regression, version tag and GitHub Release — BLOCKED by the release gates above.
 - [ ] Release-submission recording — BLOCKED; local technical preview only. User will provide the actual recording later.
+
+
+## Latest Docker security remediation — 31 December 2026
+
+This addendum supersedes the Debian backend Trivy status recorded in the preceding 30 December close-out. That scan describes the retired Debian image.
+
+- [x] Backend base migrated to a digest-pinned Chainguard Wolfi image; Python 3.12.16, Tesseract 5.5.2, English OCR data and hash-locked Python dependencies retained.
+- [x] Actual repository Dockerfile built successfully; runtime uses named nimbus UID/GID 999.
+- [x] Current Trivy scan: one unfiltered HIGH setuptools metadata record marked fixed (70.3.0; fixed version 78.1.1); direct runtime inspection confirms setuptools 84.2.1 is installed.
+- [x] Trivy scan excluding fixed records: 0 actionable CRITICAL/HIGH findings in Wolfi OS and Python package targets.
+- [x] Exact repository-built image passed read-only/non-root/capability-restricted startup, health check, pip check, library imports and Tesseract English-language verification.
+- [x] Authenticated API checks, Kaveri Logistics RAG citation, restricted-content abstention/403 and scanned vendor PDF OCR all passed on the repository-built image.
+- [x] Untracked RAG_Key_Concepts.pdf remains untracked and excluded from the Docker build context.
+- [ ] Live Google Drive UI add/update/rename/delete acceptance — BLOCKED pending a user-designated disposable Drive folder and any required OAuth/MFA.
+- [ ] Independent PR review and required CI/check results — outstanding. Keep PR #1 Draft; do not merge or publish a release until the remaining gates pass.

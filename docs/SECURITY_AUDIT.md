@@ -1,10 +1,12 @@
 # Nimbus RAG — Security Audit
 
-**Audit date:** 30 December 2026
+**Audit date:** 31 December 2026
 **Launch target:** Local single-operator macOS / Apple Silicon Docker Compose
 **Public multi-user deployment:** Blocked; not authorized or supported by the current architecture.
 
-## Executive result
+> **Historical snapshot notice:** The Debian Trixie image findings and Debian package matrix below describe the backend image used on 30 December 2026. They were superseded on 31 December 2026 by the Wolfi backend migration recorded in the final addendum at the bottom of this document. Do not use the historical Debian findings as the current backend scan result.
+
+## Executive result — historical Debian image assessment (30 December 2026)
 
 Application dependency and source-secret checks pass, and the Docker frontend image has no Trivy vulnerability findings. The backend image still contains Debian Trixie OS-package advisories. They are not hidden or waived as clean. Runtime controls reduce exposure in the tested local-only deployment, but the user has not accepted the residual CRITICAL/HIGH risk. This risk requires the user's explicit decision before release or a recording that represents the project as release-ready.
 
@@ -44,7 +46,7 @@ The backend's 95 HIGH package records comprise 93 records marked affected across
 
 Debian's own tracker marks several of these Trixie findings as “no-dsa (Minor issue)” or “postponed”; that distribution decision does not make the CVEs disappear. Examples and the exact local reachability assessment are listed below. The frontend image is clean in this scan.
 
-## Residual OS findings — local-only risk assessment (not accepted)
+## Historical Debian OS findings — local-only risk assessment (30 December 2026)
 
 | Finding group | Affected function described by advisory | Nimbus reachability assessment and controls |
 |---|---|---|
@@ -107,14 +109,14 @@ The frontend is published only on 127.0.0.1:5175. The backend port is only expos
 
 The Docker OAuth scope is exactly https://www.googleapis.com/auth/drive.readonly. The initial host token is copied once into a separate persistent named token volume with mode 0600 so refreshes do not write back to the read-only host credential mount.
 
-## Remaining security boundaries and required decision
+## Remaining security boundaries — historical Debian release gate (30 December 2026)
 
 - The backend Trivy OS-package scan is not clean: 40 distinct HIGH CVEs and one CRITICAL CVE remain marked affected in current package metadata. A local-only exception has not been accepted by the user. Re-check Debian Trixie/Tesseract updates before any release; do not infer acceptance from technical mitigations.
 - Before public deployment, remove or upgrade the affected OS packages and obtain a fresh Trivy scan with no unresolved applicable HIGH/CRITICAL findings. Do not publish the current backend image to a public container registry.
 - No multi-user identity, authorization, per-user Drive OAuth, tenant isolation or query-time per-user Drive ACL enforcement exists.
 - No public internet exposure, TLS termination, public rate limiting, managed database, production secret manager or operational incident-response service has been configured.
 
-## Release decision
+## Release decision — historical Debian image state (30 December 2026)
 
 **Local technical operation:** The existing localhost Docker application and a separately built OCR-hardening test image were exercised successfully. This is functionality evidence, not user acceptance of residual security risk.
 
@@ -122,7 +124,7 @@ The Docker OAuth scope is exactly https://www.googleapis.com/auth/drive.readonly
 
 **Public multi-user deployment or public backend image publication:** BLOCKED. Do not publish the current Debian backend image. Resolve or independently justify every applicable CRITICAL/HIGH issue first.
 
-## Latest execution verification — 30 December 2026
+## Historical execution verification — 30 December 2026
 
 - Rebuilt local test image: nimbus-rag-backend:final-candidate, based on pinned Python 3.12 slim Trixie digest sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76.
 - Latest Trivy result: backend Debian 13.8, 95 HIGH package records (93 affected, one fix-deferred, one stale/fixed) and one CRITICAL affected record. There are 42 distinct HIGH CVE IDs and one distinct CRITICAL CVE ID. CRITICAL CVE-2026-6653 is libxml2 2.12.7+dfsg+really2.9.14-2.1+deb13u3; no fixed Trixie version is reported. CVE-2026-73066 affects Trixie Tesseract 5.5.0; newer suites list 5.5.4-1. No testing/unstable repository was mixed into the Dockerfile.
@@ -162,3 +164,27 @@ The groups below enumerate all distinct CVE IDs in trivy-backend-final-candidate
 The matrix deliberately separates (1) package metadata status, (2) Debian source tracker status, and (3) Nimbus request-path reachability. A no-DSA or postponed entry means Debian has not shipped a Trixie security update; it must not be described as fixed. A CLI or X-server advisory that does not match the Nimbus request path is a reachability observation, not a blanket declaration of non-applicability. The current backend image remains not cleared for release or public publication until a supported base/package solution, fresh Trivy evidence and the user's explicit decision are available.
 
 Official tracker references consulted (30 December 2026): [libxml2 CVE-2026-86140](https://security-tracker.debian.org/tracker/CVE-2026-86140), [libxml2 CVE-2026-86142](https://security-tracker.debian.org/tracker/CVE-2026-86142), [Tesseract source tracker](https://security-tracker.debian.org/tracker/source-package/tesseract), [Expat source tracker](https://security-tracker.debian.org/tracker/source-package/expat), [curl CVE-2026-12064](https://security-tracker.debian.org/tracker/CVE-2026-12064), [Kerberos source tracker](https://security-tracker.debian.org/tracker/source-package/krb5), [glibc CVE-2026-146838](https://security-tracker.debian.org/tracker/CVE-2026-146838), [systemd source tracker](https://security-tracker.debian.org/tracker/source-package/systemd), [util-linux source tracker](https://security-tracker.debian.org/tracker/source-package/util-linux), [libtiff CVE-2026-52490](https://security-tracker.debian.org/tracker/CVE-2026-52490), [ACL CVE-2026-54369](https://security-tracker.debian.org/tracker/CVE-2026-54369), [ncurses CVE-2025-69720](https://security-tracker.debian.org/tracker/CVE-2025-69720), [libX11 CVE-2026-88806](https://security-tracker.debian.org/tracker/CVE-2026-88806), [libXrender CVE-2026-88807](https://security-tracker.debian.org/tracker/CVE-2026-88807), [dpkg CVE-2026-91094](https://security-tracker.debian.org/tracker/CVE-2026-91094), [Perl CVE-2026-9538](https://security-tracker.debian.org/tracker/CVE-2026-9538), and [SQLite upstream CVE listing](https://www.sqlite.org/cves.html).
+
+
+## Latest execution verification — 31 December 2026 (authoritative current backend)
+
+The Debian 13.8 backend image described in the historical snapshot above was replaced by a backend built from the digest-pinned Chainguard Wolfi base:
+
+- Base: cgr.dev/chainguard/wolfi-base@sha256:dc17cfca41dcfd5aad6efab3e3c74708112ceef2f53f08fb09c9e5db8cb55127 (Linux aarch64).
+- Runtime packages are explicitly pinned: Python 3.12.16, Tesseract 5.5.2, English tessdata, libgomp and CA certificates. The bootstrap pip wheel is removed after pip is bootstrapped. Application dependencies remain installed from the hash-locked production and bootstrap lock files.
+- The runtime has a real nimbus account (UID/GID 999), not only a numeric UID. Direct inspection reports Python 3.12.16, setuptools 84.2.1, SQLite 3.55.0 and OpenSSL 4.0.5.
+- The exact repository Dockerfile built successfully as nimbus-rag-backend:project-dockerfile-test (image ID sha256:dd920a0fba8ec1789a9b8cfa3a7e2fcf4ad6b228f8e9331954896a8585f9ee3b, Linux arm64). Its build context excludes environment files, credentials, local data, tests, sample data, docs and the untracked RAG_Key_Concepts.pdf.
+- Trivy on that exact image, with the current 31 December 2026 database, reported one HIGH metadata record: CVE-2025-47273 for setuptools 70.3.0, with fixed version 78.1.1 and status fixed. This is a stale/fixed component record; direct runtime inspection confirms the installed setuptools is 84.2.1. The scan with --ignore-status fixed reported zero CRITICAL/HIGH findings across both Wolfi OS and Python package targets. Do not summarize the unfiltered output as zero findings; the sole record is retained transparently as fixed metadata.
+- The exact repository-built image was run as nimbus with a read-only root filesystem, all Linux capabilities dropped, no-new-privileges, and a bounded /tmp tmpfs. The API became healthy. pip check passed; PyTorch CPU, NumPy, FAISS, PyMuPDF, FastAPI and scikit-learn imported; Tesseract 5.5.2 exposed the eng language data.
+- Exact-tag API checks: unauthenticated /documents returned 401; authenticated /documents and /sync-history returned 200; the sample corpus contained 16 documents, 9 indexed documents and 44 chunks. A Kaveri Logistics question returned the 45-day-from-invoice payment term and 2% weekly late-delivery penalty with Vendor_Agreement_Scanned.pdf, page 1, as its source. Restricted compensation was not returned by default; an explicit restricted-content request returned 403.
+- Exact-tag OCR check processed the actual scanned Vendor_Agreement_Scanned.pdf under the same non-root/read-only/capability-restricted runtime. It used pymupdf+tesseract-ocr, extracted “Kaveri Logistics” and “45 days”, and passed.
+- The isolated API test used a separate disposable copy of the clean-clone SQLite/FAISS volume and a read-only model-cache mount. Google OAuth credentials were deliberately absent, so health correctly reported degraded with live Google Drive sync unavailable. No live Drive sync ran and no Drive source file was modified. Existing Compose deployment containers were not replaced.
+- The Wolfi migration resolves the previously outstanding Debian backend OS-package CRITICAL/HIGH findings for the current built image. No user acceptance of the old Debian residual risk is needed for this superseded image; the current evidence is the fresh Trivy scan above.
+
+### Current security and release boundary
+
+- Current backend OS/Python scan: zero unresolved/actionable CRITICAL/HIGH findings. One fixed setuptools SBOM record is present in the unfiltered output and documented above.
+- Runtime hardening: UID 999 named user, zero Linux capabilities, no-new-privileges, read-only root, bounded temporary storage, persistent writable data/model/OAuth mounts only.
+- Still outstanding: real Google Drive UI add/update/rename/delete acceptance in a user-designated disposable folder; independent PR review and required CI/check results.
+- The application remains a local single-operator product. No per-user identity, tenant isolation or per-user Drive ACL enforcement has been added. Do not expose the current Compose service to a LAN or internet or describe it as a multi-user service.
+- PR #1 remains Draft on feature/nimbus-fullstack-ui. main was not changed; no merge, tag or GitHub Release was created during this verification.

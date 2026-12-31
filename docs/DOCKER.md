@@ -1,6 +1,6 @@
 # Nimbus RAG — Local Docker Deployment
 
-Docker Compose packages the local single-operator application. It does not create a multi-user SaaS deployment. Base images are pinned by immutable registry digests, the Debian and Alpine runtime packages are upgraded during the image build, Python application dependencies are hash-locked; pip itself is pinned to 26.3.1 with a SHA-256 hash in requirements-bootstrap-lock.txt. The frontend uses npm ci. Re-run Trivy after every base-image or OS-package update.
+Docker Compose packages the local single-operator application. It does not create a multi-user SaaS deployment. The backend uses a digest-pinned Chainguard Wolfi base; Python 3.12.16, Tesseract 5.5.2, the English OCR data, libgomp and CA certificates are installed at explicit package versions. The frontend uses its separately pinned base and npm ci. Python application dependencies are hash-locked; pip is pinned to 26.3.1 with a SHA-256 hash in requirements-bootstrap-lock.txt. Re-run Trivy after every base-image or OS-package update.
 
 ## Prerequisites
 
@@ -37,13 +37,13 @@ ollama pull llama3.2:3b
 
 The backend runs as the non-root nimbus account (UID 999). Compose drops all Linux capabilities, sets no-new-privileges, makes the container root filesystem read-only, limits the process count to 256, and provides only a bounded /tmp tmpfs with noexec,nosuid,nodev. The writable mounts are limited to SQLite/FAISS data, the embedding-model cache and the refreshable OAuth-token volume. The frontend is the only host-published service and is bound to 127.0.0.1.
 
-The Debian 13 backend base image still has Trivy HIGH/CRITICAL OS-package findings. The exact finding counts, Debian tracker status and local-only reachability mitigations are recorded in SECURITY_AUDIT.md. The backend image scan is not clean. Keep this stack loopback-only and do not publish the backend image to a public registry. The frontend image had zero Trivy findings at the same scan date.
+The current backend image is built from the digest-pinned Wolfi base. On 31 December 2026, Trivy reported no unresolved/actionable CRITICAL or HIGH vulnerabilities in either the Wolfi OS package target or the Python package target. The unfiltered report still includes one HIGH setuptools 70.3.0 metadata record marked fixed (fixed version 78.1.1); direct runtime inspection confirms setuptools 84.2.1 is installed. The old Debian 13.8 findings are retained as historical evidence in SECURITY_AUDIT.md and do not describe the current image. This does not make the application a public multi-user service: retain the loopback-only deployment boundary and do not expose it to a LAN or internet without a separate identity/authorization design.
 
 ## PDF/OCR resource limits
 
 The backend limits PDF input to 25 MiB and 100 pages by default. OCR DPI is validated from 72 to 300 (default 220). OCR runs in a dedicated worker process with a 45-second default wall-clock deadline; OCR_TIMEOUT_SECONDS can be set up to 300 seconds. Worker and Tesseract child processes are terminated on timeout and the worker's private temporary directory is removed. Google Drive PDFs are size-checked before download and guarded again during chunked transfer. Docker smoke checks execute as UID 999 with a read-only container root and bounded /tmp tmpfs.
 
-Configure PDF_MAX_BYTES, PDF_MAX_PAGES, OCR_DPI and OCR_TIMEOUT_SECONDS in the backend environment; see docs/OCR.md. The image includes English Tesseract data (eng and osd). Additional languages require an explicit image package addition and regression test.
+Configure PDF_MAX_BYTES, PDF_MAX_PAGES, OCR_DPI and OCR_TIMEOUT_SECONDS in the backend environment; see docs/OCR.md. The image includes English Tesseract data (eng). Additional languages require an explicit package addition and regression test.
 
 ## Data and credentials
 
