@@ -4,9 +4,10 @@ import json
 import secrets
 import sqlite3
 import uuid
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterable, Iterator
+from typing import Any
 
 import numpy as np
 
@@ -234,7 +235,7 @@ class SQLiteRepository:
         sql = f"""SELECT c.chunk_id,c.doc_id,c.chunk_index,c.chunk_text,c.page_number,c.section_title,
                          c.vector_id,d.file_name,d.folder_path,d.source,d.is_archived,d.is_restricted,d.web_view_link
                   FROM chunks c JOIN documents d ON d.doc_id=c.doc_id
-                  WHERE {' AND '.join(conditions)}"""
+                  WHERE {' AND '.join(conditions)}"""  # nosec B608 - conditions are constant clauses; vector IDs are bound as parameters.
         with self.connection() as db:
             rows = db.execute(sql, ids).fetchall()
         by_id = {int(row["vector_id"]): row for row in rows}
@@ -286,3 +287,32 @@ class SQLiteRepository:
             indexed = db.execute("SELECT COUNT(*) FROM documents WHERE status='indexed'").fetchone()[0]
             chunks = db.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
         return {"documents": int(docs), "indexed_documents": int(indexed), "chunks": int(chunks)}
+
+    def list_sync_runs(self, limit: int = 10) -> list[dict[str, Any]]:
+        if not 1 <= limit <= 100:
+            raise ValueError("Sync history limit must be between 1 and 100.")
+        with self.connection() as db:
+            rows = db.execute(
+                """SELECT sync_id,started_at,finished_at,status,report_json
+                   FROM sync_runs ORDER BY started_at DESC LIMIT ?""",
+                (limit,),
+            ).fetchall()
+        results: list[dict[str, Any]] = []
+        for row in rows:
+            report = json.loads(row["report_json"] or "{}")
+            results.append({
+                "sync_id": row["sync_id"],
+                "started_at": row["started_at"],
+                "finished_at": row["finished_at"],
+                "status": row["status"],
+                "source": report.get("source"),
+                "files_discovered": int(report.get("files_discovered", 0)),
+                "files_added": int(report.get("files_added", 0)),
+                "files_updated": int(report.get("files_updated", 0)),
+                "files_renamed": int(report.get("files_renamed", 0)),
+                "files_deleted": int(report.get("files_deleted", 0)),
+                "files_skipped": int(report.get("files_skipped", 0)),
+                "processing_failures": int(report.get("processing_failures", 0)),
+                "chunks_created": int(report.get("chunks_created", 0)),
+            })
+        return results

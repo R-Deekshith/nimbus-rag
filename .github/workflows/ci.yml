@@ -1,0 +1,135 @@
+name: Nimbus RAG CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feature/nimbus-fullstack-ui]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: nimbus-rag-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests and quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - name: Install hash-locked backend dependencies
+        run: python -m pip install --require-hashes --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-lock.txt
+      - name: Install Ruff
+        run: python -m pip install "ruff==0.17.8"
+      - name: Lint
+        run: ruff check .
+      - name: Compile
+        run: python -m compileall -q api config connectors database embedding llm processing scripts search services tests main.py models.py
+      - name: Backend tests
+        run: pytest -q
+      - name: Python dependency audit
+        run: |
+          python -m pip install "pip-audit==2.10.1"
+          pip-audit --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-lock.txt
+          pip-audit --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-prod-lock.txt
+          pip-audit -r requirements-bootstrap-lock.txt
+
+  frontend:
+    name: Frontend tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript
+        run: npm run typecheck
+      - name: ESLint
+        run: npm run lint
+      - name: Unit tests
+        run: npm test -- --reporter=dot
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser end-to-end tests
+        run: npm run test:e2e -- --workers=1
+      - name: Production build
+        run: npm run build
+      - name: Production dependency audit
+        run: npm audit --omit=dev
+
+  docker:
+    name: Wolfi backend image and security scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          tags: nimbus-rag-backend:ci
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Verify hardened runtime
+        run: |
+          docker run --rm --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=512m,mode=1777 \
+            --cap-drop ALL --security-opt no-new-privileges \
+            --entrypoint /bin/sh nimbus-rag-backend:ci -ec '
+              test "$(id -u)" = "999"
+              python -m pip check
+              python -c "import sys; assert sys.version_info[:2] == (3, 12)"
+              tesseract --version
+              test -r /usr/share/tessdata/eng.traineddata
+            '
+      - name: Scan image for actionable critical/high vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: nimbus-rag-backend:ci
+          format: table
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          trivy-args: --sbom-sources rekor
+
+  secrets:
+    name: Secret scanning
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

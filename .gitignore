@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+!.env.docker.example
 .secrets/*
 !.secrets/.gitkeep
 .venv/
@@ -9,10 +10,25 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .coverage
-htmlcov/
+htmlcov
 data/*
 !data/.gitkeep
 .local-backups/
 sample_data/nimbus_sample_data/
 *.log
 .DS_Store
+
+# Frontend dependencies and build/test outputs
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+
+# Local demo recordings and browser profiles
+demo/*.mov
+.env.docker
+.cache/
+demo/*.mp4
+demo/*.m4v
+demo/*.webm

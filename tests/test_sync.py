@@ -170,7 +170,6 @@ def test_nimbus_readme_second_sync_edit_rename_delete(settings):
     document.save(leave_docx)
 
     def make_pdf(text: bytes) -> bytes:
-        import fitz
         doc = fitz.open()
         page = doc.new_page()
         page.insert_textbox(fitz.Rect(60, 60, 540, 740), text.decode("utf-8"), fontsize=12)

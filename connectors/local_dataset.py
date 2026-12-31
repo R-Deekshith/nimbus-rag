@@ -3,7 +3,6 @@ from __future__ import annotations
 import hashlib
 import mimetypes
 from pathlib import Path
-from typing import Iterable
 
 from models import DriveFile
 

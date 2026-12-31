@@ -6,8 +6,17 @@ import types
 import pytest
 
 from config.settings import Settings
-from connectors.google_drive import GoogleDriveConnector, GOOGLE_FOLDER_MIME, GOOGLE_DOC_MIME
-from models import DriveAuthError, DrivePermissionError, DriveFile
+from connectors.google_drive import (
+    GOOGLE_DOC_MIME,
+    GOOGLE_FOLDER_MIME,
+    GoogleDriveConnector,
+)
+from models import (
+    DocumentProcessingError,
+    DriveAuthError,
+    DriveFile,
+    DrivePermissionError,
+)
 
 
 class Request:
@@ -92,6 +101,46 @@ def test_drive_native_doc_export_uses_text_plain(monkeypatch):
     assert service.files_api.calls[-1] == {"export_media": "doc-3", "mimeType": "text/plain"}
 
 
+def test_oversized_pdf_metadata_is_rejected_before_drive_download():
+    from dataclasses import replace
+
+    settings = replace(Settings.from_env(), pdf_max_bytes=10)
+    service = FakeService()
+    connector = GoogleDriveConnector(settings, service=service)
+    oversized = DriveFile(
+        "large-pdf", "large.pdf", "application/pdf", raw_metadata={"size": "11"}
+    )
+    with pytest.raises(DocumentProcessingError, match="download was skipped"):
+        connector.download_file(oversized)
+    assert not any("get_media" in call for call in service.files_api.calls)
+
+
+def test_oversized_pdf_without_size_metadata_stops_after_bounded_chunk(monkeypatch):
+    from dataclasses import replace
+
+    settings = replace(Settings.from_env(), pdf_max_bytes=10)
+    service = FakeService()
+    connector = GoogleDriveConnector(settings, service=service)
+
+    class FakeDownloader:
+        def __init__(self, buffer, request, chunksize):
+            self.buffer, self.request, self.chunksize = buffer, request, chunksize
+        def next_chunk(self):
+            self.buffer.write(self.request.execute())
+            return None, True
+
+    googleapiclient = types.ModuleType("googleapiclient")
+    googleapiclient.__path__ = []
+    http_module = types.ModuleType("googleapiclient.http")
+    http_module.MediaIoBaseDownload = FakeDownloader
+    monkeypatch.setitem(sys.modules, "googleapiclient", googleapiclient)
+    monkeypatch.setitem(sys.modules, "googleapiclient.http", http_module)
+
+    oversized = DriveFile("unknown-size", "unknown.pdf", "application/pdf")
+    with pytest.raises(DocumentProcessingError, match="download was stopped"):
+        connector.download_file(oversized)
+
+
 def test_drive_permission_errors_are_not_silently_ignored():
     settings = Settings.from_env()
     service = FakeService()
@@ -111,7 +160,7 @@ def test_missing_google_dependencies_are_reported_as_auth_setup_error(monkeypatc
     original_import = builtins.__import__
 
     def import_without_google(name, *args, **kwargs):
-        if name.startswith("google") or name.startswith("googleapiclient"):
+        if name.startswith(("google", "googleapiclient")):
             raise ImportError("Google client dependencies intentionally unavailable in this test")
         return original_import(name, *args, **kwargs)
 

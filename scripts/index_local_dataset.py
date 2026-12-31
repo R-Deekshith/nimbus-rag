@@ -30,7 +30,14 @@ def main() -> None:
     embedder = SentenceTransformerEmbedder(settings.embedding_model, settings.embedding_device, settings.embedding_batch_size)
     sync = DriveSyncService(
         settings, connector, repository,
-        DocumentProcessor(ocr_enabled=settings.ocr_enabled, ocr_language=settings.ocr_language, ocr_dpi=settings.ocr_dpi),
+        DocumentProcessor(
+            ocr_enabled=settings.ocr_enabled,
+            ocr_language=settings.ocr_language,
+            ocr_dpi=settings.ocr_dpi,
+            pdf_max_bytes=settings.pdf_max_bytes,
+            pdf_max_pages=settings.pdf_max_pages,
+            ocr_timeout_seconds=settings.ocr_timeout_seconds,
+        ),
         TextChunker(settings.chunk_size, settings.chunk_overlap), embedder, store,
     )
     print(sync.sync())

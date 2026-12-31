@@ -5,7 +5,12 @@ from pathlib import Path
 
 from docx import Document
 
-from models import DocumentProcessingError, ExtractionResult, ExtractedPage, UnsupportedDocumentError
+from models import (
+    DocumentProcessingError,
+    ExtractedPage,
+    ExtractionResult,
+    UnsupportedDocumentError,
+)
 from processing.pdf_processor import PDFProcessor
 from processing.text_processor import TextProcessor
 
@@ -13,8 +18,24 @@ GOOGLE_DOC_MIME = "application/vnd.google-apps.document"
 
 
 class DocumentProcessor:
-    def __init__(self, *, ocr_enabled: bool = True, ocr_language: str = "eng", ocr_dpi: int = 220):
-        self.pdf = PDFProcessor(ocr_enabled=ocr_enabled, ocr_language=ocr_language, ocr_dpi=ocr_dpi)
+    def __init__(
+        self,
+        *,
+        ocr_enabled: bool = True,
+        ocr_language: str = "eng",
+        ocr_dpi: int = 220,
+        pdf_max_bytes: int = 25 * 1024 * 1024,
+        pdf_max_pages: int = 100,
+        ocr_timeout_seconds: float = 45.0,
+    ):
+        self.pdf = PDFProcessor(
+            ocr_enabled=ocr_enabled,
+            ocr_language=ocr_language,
+            ocr_dpi=ocr_dpi,
+            max_pdf_bytes=pdf_max_bytes,
+            max_pdf_pages=pdf_max_pages,
+            ocr_timeout_seconds=ocr_timeout_seconds,
+        )
 
     def extract(self, content: bytes, mime_type: str, file_name: str) -> ExtractionResult:
         name_ext = Path(file_name).suffix.lower()

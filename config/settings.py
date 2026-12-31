@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import ipaddress
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -25,6 +27,10 @@ class Settings:
     app_host: str = "127.0.0.1"
     app_port: int = 8000
     app_api_key: str | None = None
+    cors_allowed_origins: tuple[str, ...] = (
+        "http://127.0.0.1:3000", "http://localhost:3000",
+        "http://127.0.0.1:5173", "http://localhost:5173",
+    )
     log_level: str = "INFO"
     data_dir: Path = PROJECT_ROOT / "data"
     sqlite_path: Path = PROJECT_ROOT / "data/nimbus.sqlite3"
@@ -50,6 +56,9 @@ class Settings:
     ocr_enabled: bool = True
     ocr_language: str = "eng"
     ocr_dpi: int = 220
+    pdf_max_bytes: int = 25 * 1024 * 1024
+    pdf_max_pages: int = 100
+    ocr_timeout_seconds: float = 45.0
     index_restricted: bool = False
     restricted_access_api_key: str | None = None
     restricted_folder_names: tuple[str, ...] = ("Restricted",)
@@ -57,7 +66,7 @@ class Settings:
     query_cache_ttl_seconds: int = 60
 
     @classmethod
-    def from_env(cls) -> "Settings":
+    def from_env(cls) -> Settings:
         def optional_path(name: str) -> Path | None:
             value = os.getenv(name, "").strip()
             return _path(value, value) if value else None
@@ -70,6 +79,8 @@ class Settings:
             app_host=os.getenv("APP_HOST", "127.0.0.1"),
             app_port=int(os.getenv("APP_PORT", "8000")),
             app_api_key=os.getenv("APP_API_KEY") or None,
+            cors_allowed_origins=_csv(os.getenv("CORS_ALLOWED_ORIGINS", ""),
+                "http://127.0.0.1:3000,http://localhost:3000,http://127.0.0.1:5173,http://localhost:5173"),
             log_level=os.getenv("LOG_LEVEL", "INFO"),
             data_dir=data_dir,
             sqlite_path=sqlite_path,
@@ -95,6 +106,9 @@ class Settings:
             ocr_enabled=os.getenv("OCR_ENABLED", "true").lower() in {"1", "true", "yes"},
             ocr_language=os.getenv("OCR_LANGUAGE", "eng"),
             ocr_dpi=int(os.getenv("OCR_DPI", "220")),
+            pdf_max_bytes=int(os.getenv("PDF_MAX_BYTES", str(25 * 1024 * 1024))),
+            pdf_max_pages=int(os.getenv("PDF_MAX_PAGES", "100")),
+            ocr_timeout_seconds=float(os.getenv("OCR_TIMEOUT_SECONDS", "45")),
             index_restricted=os.getenv("INDEX_RESTRICTED", "false").lower() in {"1", "true", "yes"},
             restricted_access_api_key=os.getenv("RESTRICTED_ACCESS_API_KEY") or None,
             restricted_folder_names=_csv(os.getenv("RESTRICTED_FOLDER_NAMES", ""), "Restricted"),
@@ -103,6 +117,28 @@ class Settings:
         )
 
     def validate(self) -> None:
+        host = self.app_host.strip().strip("[]")
+        try:
+            loopback_host = ipaddress.ip_address(host).is_loopback
+        except ValueError:
+            loopback_host = host.lower() == "localhost"
+        if not loopback_host and (not self.app_api_key or len(self.app_api_key.strip()) < 32):
+            raise ValueError(
+                "A non-loopback APP_HOST requires an APP_API_KEY of at least 32 characters."
+            )
+        for origin in self.cors_allowed_origins:
+            parsed = urlsplit(origin)
+            if (
+                origin == "*"
+                or parsed.scheme not in {"http", "https"}
+                or not parsed.netloc
+                or parsed.username is not None
+                or parsed.password is not None
+                or parsed.path not in {"", "/"}
+                or parsed.query
+                or parsed.fragment
+            ):
+                raise ValueError("CORS_ALLOWED_ORIGINS must contain explicit HTTP(S) origins; wildcards are not allowed.")
         if not 1 <= self.app_port <= 65535:
             raise ValueError("APP_PORT must be between 1 and 65535")
         if self.embedding_dimension <= 0 or self.embedding_batch_size <= 0:
@@ -113,6 +149,14 @@ class Settings:
             raise ValueError("Retrieval candidate and top-k values must be positive")
         if not -1.0 <= self.relevance_threshold <= 1.0:
             raise ValueError("RELEVANCE_THRESHOLD must be between -1 and 1")
+        if self.pdf_max_bytes < 1 or self.pdf_max_bytes > 100 * 1024 * 1024:
+            raise ValueError("PDF_MAX_BYTES must be between 1 byte and 100 MiB")
+        if not 1 <= self.pdf_max_pages <= 500:
+            raise ValueError("PDF_MAX_PAGES must be between 1 and 500")
+        if not 72 <= self.ocr_dpi <= 300:
+            raise ValueError("OCR_DPI must be between 72 and 300")
+        if not 0 < self.ocr_timeout_seconds <= 300:
+            raise ValueError("OCR_TIMEOUT_SECONDS must be greater than 0 and at most 300")
         if self.query_cache_ttl_seconds < 0:
             raise ValueError("QUERY_CACHE_TTL_SECONDS cannot be negative")
 

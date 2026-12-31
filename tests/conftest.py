@@ -1,17 +1,11 @@
 from __future__ import annotations
 
-import hashlib
-import re
 from dataclasses import replace
 from pathlib import Path
 
-import numpy as np
 import pytest
 
 from config.settings import Settings
-
-
-from tests.helpers import FakeEmbedder, FakeLLM
 
 
 @pytest.fixture

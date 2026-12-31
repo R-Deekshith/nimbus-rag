@@ -5,7 +5,6 @@ from dataclasses import replace
 from fastapi.testclient import TestClient
 
 from api.main import create_app
-from connectors.local_dataset import LocalDatasetConnector
 from models import DriveFile
 from tests.helpers import FakeEmbedder, FakeLLM
 
@@ -93,3 +92,48 @@ def test_importing_app_factory_does_not_initialize_global_production_app():
     # factory in tests/tools must not touch the default SQLite or FAISS files.
     assert callable(api_module.create_app)
     assert not hasattr(api_module, "app")
+
+
+def test_documents_and_sync_history_are_real_read_only_metadata(settings):
+    app = create_app(settings, connector=OneFileConnector(),
+                     embedder=FakeEmbedder(), llm=FakeLLM())
+    client = TestClient(app)
+    app.state.sync.sync()
+
+    documents = client.get("/documents")
+    assert documents.status_code == 200
+    body = documents.json()
+    assert body["counts"] == {"documents": 1, "indexed_documents": 1, "chunks": 1}
+    assert body["documents"][0]["file_name"] == "policy.txt"
+    assert body["documents"][0]["status"] == "indexed"
+    assert "chunk_text" not in body["documents"][0]
+    assert "embedding" not in body["documents"][0]
+
+    history = client.get("/sync-history")
+    assert history.status_code == 200
+    assert history.json()["syncs"][0]["files_discovered"] == 1
+    assert history.json()["syncs"][0]["files_added"] == 1
+
+
+def test_metadata_endpoints_require_the_configured_api_key(settings):
+    secured = replace(settings, app_api_key="metadata-test-key")
+    app = create_app(secured, connector=OneFileConnector(),
+                     embedder=FakeEmbedder(), llm=FakeLLM())
+    client = TestClient(app)
+    assert client.get("/documents").status_code == 401
+    assert client.get("/sync-history").status_code == 401
+    headers = {"X-API-Key": "metadata-test-key"}
+    assert client.get("/documents", headers=headers).status_code == 200
+    assert client.get("/sync-history", headers=headers).status_code == 200
+
+
+def test_create_app_enforces_security_configuration_before_startup(settings):
+    import pytest
+
+    unsafe = replace(settings, app_host="0.0.0.0", app_api_key=None)
+    with pytest.raises(ValueError, match="APP_API_KEY"):
+        create_app(unsafe, connector=OneFileConnector(), embedder=FakeEmbedder(), llm=FakeLLM())
+
+    invalid_cors = replace(settings, cors_allowed_origins=("*",))
+    with pytest.raises(ValueError, match="CORS_ALLOWED_ORIGINS"):
+        create_app(invalid_cors, connector=OneFileConnector(), embedder=FakeEmbedder(), llm=FakeLLM())

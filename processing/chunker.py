@@ -22,7 +22,7 @@ class TextChunker:
         value = value.strip()
         if not value or len(value) > 100 or len(value) < 3:
             return False
-        if re.match(r"^(section\s+\d+|chapter\s+\d+|appendix\s+[a-z0-9]+)\b", value, re.I):
+        if re.match(r"^(section\s+\d+|chapter\s+\d+|appendix\s+[a-z0-9]+)\b", value, re.IGNORECASE):
             return True
         if value.isupper() and any(ch.isalpha() for ch in value):
             return True
